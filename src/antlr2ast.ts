@@ -110,12 +110,26 @@ import {CharStreams, CommonTokenStream, Interval, ParserRuleContext, TerminalNod
 import {last} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {checkBracketMatching, checkTokenMisconceptions, MatteErrorListener} from "./MatteErrorListener";
+import {ExtensionProcedure} from "./Interpreter";
 
 export class JavaCompiler implements Compiler {
 
+    private baseProgram: Program = new Program();
+    private includes: string[] = [];
+
+    include(src: string): void {
+        this.includes.push(src);
+        const compile = this.compile(this.includes.join("\n"))
+        if (compile.errors.length > 0) {
+            console.log("compile errors in include code", compile.errors);
+            throw compile.errors[0];
+        }
+        this.baseProgram = compile.program!
+    }
+
     compile(source: string): CompilationResult {
         try {
-            return buildAST(source)
+            return buildAST(source, this.baseProgram)
         } catch (e: any) {
             console.log(e.stack)
             throw e
@@ -129,7 +143,7 @@ export class JavaCompiler implements Compiler {
 
         try {
             const callExp = handleExpLiteral(program, callCtx)
-            if(callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
+            if (callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
                 return callExp
             else
                 return {
@@ -137,8 +151,7 @@ export class JavaCompiler implements Compiler {
                     type: StaticErrorType.Unsupported,
                     message: "Not a valid call or object creation"
                 }
-        }
-        catch (err) {
+        } catch (err) {
             return err as StaticError
         }
         // if(callExp instanceof UnboundCallExpression)
@@ -150,6 +163,14 @@ export class JavaCompiler implements Compiler {
 
     toSourceCode(program: Program): string {
         return getJavaCode(program)
+    }
+
+    // TODO to interface
+    addExtensionProcedure(ext: ExtensionProcedure) {
+        const params = [new Declaration(undefined, "tmp", undefined, true, PrimitiveType.INT, undefined, undefined)]
+        const proc = new Procedure(undefined, ext.name, undefined, false, params, ext.returnType)
+        proc.foreignCode = ext.func
+        this.baseProgram.procedures.push(proc)
     }
 }
 
@@ -167,16 +188,16 @@ function getTokenStreamAndParser(input: string): [CommonTokenStream, MatteErrorL
 }
 
 
-function buildAST(source: string): CompilationResult {
+function buildAST(source: string, baseProgram?: Program): CompilationResult {
     const [tokens, errorListener, parser] = getTokenStreamAndParser(source)
     const bracketErrors = checkBracketMatching(tokens)
-    if(bracketErrors.length != 0)
+    if (bracketErrors.length != 0)
         return {
             errors: bracketErrors
         }
 
     const miscErrors = checkTokenMisconceptions(tokens)
-    if(miscErrors.length != 0)
+    if (miscErrors.length != 0)
         return {
             errors: miscErrors
         }
@@ -186,7 +207,7 @@ function buildAST(source: string): CompilationResult {
         return {
             errors: errorListener.errors
         }
-    const visitor = new TreeVisitor(tokens)
+    const visitor = new TreeVisitor(tokens, baseProgram)
     visitor.visitUnit(unit)
     setASTParents(visitor.program)
     return {
@@ -212,6 +233,7 @@ export function markType(type: Type | undefined): string {
 class LineComment {
     range: Range;
     text: string;
+
     constructor(range: Range, text: string) {
         this.range = range;
         this.text = text;
@@ -219,16 +241,17 @@ class LineComment {
 }
 
 class TreeVisitor extends JavaGrammarVisitor<any> {
-    program: Program = new Program();
+    program: Program;
     varScope: ScopeEntry[] = [];
     typeContext?: TypeDeclaration = undefined
     tokenStream: CommonTokenStream
     comments: LineComment[] = [];
     errors: StaticError[] = [];
 
-    constructor(tokenStream: CommonTokenStream) {
+    constructor(tokenStream: CommonTokenStream, program: Program = new Program()) {
         super();
         this.tokenStream = tokenStream
+        this.program = program
         this.comments = this.attachComments(this.tokenStream)
     }
 
@@ -326,9 +349,8 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             }
         })
         const range = this.rangeTerminal(idCtx)
-        return new Declaration(range, name, range, false, new ForeignType(name), undefined)
+        return new Declaration(range, name, range, false, new ForeignType(name), undefined) // TODO revise Foreign type
     }
-
 
 
     findType(ctx: TypeContext): Type | undefined {
@@ -618,9 +640,9 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
     visitStmt = (ctx: StatementContext) => {
         const stmt = this.visit(ctx.getChild(0))
-        if(stmt instanceof Statement) {
+        if (stmt instanceof Statement) {
             const comment = this.comments.find(c => c.range.line == stmt.range?.line)
-            if(comment)
+            if (comment)
                 stmt.comment = comment.text
         }
         return stmt
@@ -692,7 +714,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             })
         }
 
-        if(this.isJavaKeyword(ctx._id.text))
+        if (this.isJavaKeyword(ctx._id.text))
             this.errors.push({
                 type: StaticErrorType.KeywordUsedAsIdentifier,
                 range: this.rangeToken(ctx._id),
@@ -990,12 +1012,9 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 ctx._fieldId.text,
                 this.rangeToken(ctx._fieldId)
             )
-        }
-
-        else if (ctx instanceof InstanceCallExprContext) {
+        } else if (ctx instanceof InstanceCallExprContext) {
             return this.handleInstanceCall(ctx, ctx.exp(), ctx.call());
-        } else
-        {
+        } else {
             this.errors.push({
                 message: "Invalid expression: " + this.streamText(ctx),
                 type: StaticErrorType.Unsupported,
@@ -1010,8 +1029,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     visitExpLiteral = (ctx: ExpLiteralContext): Expression | undefined => {
         try {
             return handleExpLiteral(this.program, ctx);
-        }
-        catch (err) {
+        } catch (err) {
             this.errors.push(err as StaticError)
         }
     }
@@ -1023,8 +1041,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
     private handleInstanceCall(ctx: ParserRuleContext, expCtx: ExpContext, callCtx: CallContext) {
         const target = this.expToAST(expCtx)
-        if (!(target instanceof Variable || target instanceof NewObjectExpression))
-        {
+        if (!(target instanceof Variable || target instanceof NewObjectExpression)) {
             this.errors.push({
                 message: "Unsupported target: " + expCtx.getText(),
                 type: StaticErrorType.Unsupported,
@@ -1056,8 +1073,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             return new UnboundCallExpression(this.rangeContext(ctx), callCtx._id.text, true, args)
         }
 
-        if (!proc)
-        {
+        if (!proc) {
             this.errors.push({
                 message: "No method named '" + callCtx._id.text + "' found for type '" + target.type.name + "'",
                 type: StaticErrorType.MethodNotFound,
@@ -1073,6 +1089,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         return new CallExpression(
             this.rangeContext(ctx),
             proc,
+            this.rangeToken(callCtx._id),
             args,
             true
         )
@@ -1109,35 +1126,44 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
     private handleCall(ctx: CallContext) {
         const proc = this.program.procedures.find(p => p.name == ctx._id.text)
+        let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
         if (proc) {
-            let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
             if (proc.instance)
                 args.unshift(new Variable(this.rangeContext(ctx), new Declaration(undefined, "this", undefined, true, proc.parameters[0].type, undefined)))
             this.checkArgs(ctx.expList()?.exp_list() ?? [ctx], args, proc)
-
             return new CallExpression(
                 this.rangeContext(ctx),
                 proc,
+                this.rangeToken(ctx._id),
                 args,
                 false
             )
-        } else
-            return new UnboundCallExpression(
+        } else {
+            return new CallExpression(
                 this.rangeContext(ctx),
-                ctx._id.text,
-                false,
-                ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
+                proc,
+                this.rangeToken(ctx._id),
+                args,
+                false
             )
+        }
+        // else
+        //     return new UnboundCallExpression(
+        //         this.rangeContext(ctx),
+        //         ctx._id.text,
+        //         false,
+        //         ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
+        //     )
     }
 
+    // TODO to AST?
     private checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure, parameterOffset = 0) {
         const expectedCount = proc.parameters.length - parameterOffset;
-        if (expectedCount != args.length)
-        {
+        if (expectedCount != args.length) {
             this.errors.push({
                 message: "Method " + mark(proc.name) + " expects " + expectedCount + " arguments (not " + args.length + ")",
                 type: StaticErrorType.NumberArgumentsMismatch,
-                range: args.length == 0 ? this.rangeTokenTo(ctx[0].getToken(JavaGrammarParser.LPAREN,0).symbol,
+                range: args.length == 0 ? this.rangeTokenTo(ctx[0].getToken(JavaGrammarParser.LPAREN, 0).symbol,
                     ctx[0].getToken(JavaGrammarParser.RPAREN, 0).symbol) : this.rangeContextTo(ctx[0], ctx[ctx.length - 1]),
                 detail: {
                     related: [...proc.parameters.slice(parameterOffset).map(p => p.typeRange)]
@@ -1226,11 +1252,12 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
         if (proc) {
             let args = ctx._args ? ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a)) : []
             const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)
-            if(err)
+            if (err)
                 throw err
             return new CallExpression(
                 rangeContext(ctx),
                 proc,
+                rangeToken(ctx._id),
                 args,
                 false
             )
@@ -1253,9 +1280,9 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             let instance = handleExpLiteral(program, ctx.expLiteral());
             let args = ctx._args ? [instance, ...ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a))] : [instance]
             const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)
-            if(err)
+            if (err)
                 throw err
-            return new CallExpression(rangeContext(ctx), proc, args, true)
+            return new CallExpression(rangeContext(ctx), proc, rangeToken(ctx._id), args, true)
         } else {
             throw {
                 message: "Instance call not supported here",
@@ -1352,12 +1379,13 @@ function checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure
                 return n + "th"
         }
     }
+
     const expectedCount = proc.parameters.length - parameterOffset;
     if (expectedCount != args.length)
         return {
             message: "Method " + mark(proc.name) + " expects " + expectedCount + " arguments (not " + args.length + ")",
             type: StaticErrorType.NumberArgumentsMismatch,
-            range: args.length == 0 ? rangeTokenTo(ctx[0].getToken(JavaGrammarParser.LPAREN,0).symbol,
+            range: args.length == 0 ? rangeTokenTo(ctx[0].getToken(JavaGrammarParser.LPAREN, 0).symbol,
                 ctx[0].getToken(JavaGrammarParser.RPAREN, 0).symbol) : rangeContextTo(ctx[0], ctx[ctx.length - 1]),
             detail: {
                 related: [...proc.parameters.slice(parameterOffset).map(p => p.typeRange)]
@@ -1503,7 +1531,7 @@ function renderExpression(expression: Expression): string {
     if (expression instanceof ArithmeticExpression ||
         expression instanceof RelationalExpression ||
         expression instanceof LogicalExpression)
-        if(expression.parent && expression.parent instanceof Expression)
+        if (expression.parent && expression.parent instanceof Expression)
             return `(${renderExpression(expression.left)} ${expression.operator} ${renderExpression(expression.right)})`
         else
             return `${renderExpression(expression.left)} ${expression.operator} ${renderExpression(expression.right)}`
@@ -1520,7 +1548,7 @@ function renderExpression(expression: Expression): string {
         const receiver = expression.instanceCall && expression.args[0]
             ? `${renderExpression(expression.args[0])}.`
             : ""
-        return `${receiver}${expression.procedure.name}(${args.map(renderExpression).join(", ")})`
+        return `${receiver}${expression.procedure instanceof Procedure ? expression.procedure?.name : expression.procedure}(${args.map(renderExpression).join(", ")})`
     }
     if (expression instanceof UnboundCallExpression) {
         const args = expression.isInstance ? expression.args.slice(1) : expression.args

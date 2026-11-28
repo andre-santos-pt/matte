@@ -623,6 +623,12 @@ export default class MatteAceEditor {
         return this.editor.getValue() + (this.include == null ? "" : "\n\n" + this.include);
     }
 
+    createCompiler() : Compiler {
+        const compiler = new JavaCompiler()
+        this.extensionProcedures.forEach(e => compiler.addExtensionProcedure(e))
+        return compiler
+    }
+
     checkCompilation(): void {
         if (!this.settings.autocompile)
             return;
@@ -631,7 +637,7 @@ export default class MatteAceEditor {
         if (code === this.lastCompilationSource)
             return;
 
-        this.compilation = new JavaCompiler().compile(code);
+        this.compilation = this.createCompiler().compile(code);
         this.lastCompilationSource = code;
 
         this.clearErrorMarkers();
@@ -664,15 +670,16 @@ export default class MatteAceEditor {
         if(!this.settings[SettingProperty.Tracing])
             interpreter.traceOn = false
 
-        this.extensionProcedures.forEach((extension) => {
-            interpreter.addExtensionProcedure(extension);
-        });
+        // this.extensionProcedures.forEach((extension) => {
+        //     interpreter.addExtensionProcedure(extension);
+        // });
         this.extensionTypes.forEach((type) => {
             interpreter.addExtensionType(type.name, type.constProcedure, ...type.operations);
         });
         return interpreter;
     }
 
+    // TODO rename
     runParser(call: string): void {
         this.clearPopups();
         this.beforeRunListeners.forEach(l => l());

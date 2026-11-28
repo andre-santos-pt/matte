@@ -62,7 +62,8 @@ export interface TraceEntry {
     uuid?: string,
     call?: boolean,
     returnStatement?: boolean,
-    error?: RuntimeError
+    error?: RuntimeError,
+    extension?: any
 }
 
 export interface RuntimeError {
@@ -93,7 +94,7 @@ interface TraceVariable {
     uuid?: string;
 }
 
-interface ExpressionEval {
+export interface ExpressionEval {
     evaluation?: any;
     materialization?: string;
     extension?: any;
@@ -102,14 +103,14 @@ interface ExpressionEval {
 
 
 export class ExtensionProcedure {
+    name: string;
     func: (...args: any[]) => ExpressionEval;
     returnType?: Type;
-    name?: string;
 
-    constructor(func: (...args: any[]) => ExpressionEval, returnType?: Type, name?: string) {
+    constructor(name: string, func: (...args: any[]) => ExpressionEval, returnType?: Type) {
+        this.name = name;
         this.func = func;
         this.returnType = returnType;
-        this.name = name;
     }
 }
 
@@ -134,7 +135,7 @@ export class Interpreter {
         this.maxCallStack = maxCallStack
     }
 
-    private readonly extensionProcedures: ExtensionProcedure[] = []
+    //private readonly extensionProcedures: ExtensionProcedure[] = []
     private readonly extensionTypes: ExtensionType[] = []
 
     private procedures: Procedure[] = []
@@ -154,13 +155,13 @@ export class Interpreter {
         this.trace = undefined
     }
 
-    addExtensionProcedure(extension: ExtensionProcedure) {
-        if (extension.name)
-            this.extensionProcedures.push(extension)
-        else
-            throw Error("extension procedure must have a name")
-    }
-
+    // addExtensionProcedure(extension: ExtensionProcedure) {
+    //     if (extension.name)
+    //         this.extensionProcedures.push(extension)
+    //     else
+    //         throw Error("extension procedure must have a name")
+    // }
+    //
     addExtensionType(name: string, constProcedure: ExtensionProcedure, ...operations: ExtensionProcedure[]) {
         this.extensionTypes.push(new ExtensionType(name, constProcedure, ...operations))
     }
@@ -198,6 +199,7 @@ export class Interpreter {
                 call = new CallExpression(
                     new Range(0, 0, 1, 1, "main()"),
                     main,
+                    new Range(0, 0, 1, 1, "main()"),
                     [],
                     false
                 )
@@ -278,7 +280,7 @@ export class Interpreter {
             if (!this.trace) {
                 this.trace = t
                 t.range = node instanceof CallExpression
-                    ? node.procedure.nameRange
+                    ? node.procedure?.nameRange
                     : node.type instanceof TypeDeclaration ? node.type.nameRange : node.range
             }
         }
@@ -433,9 +435,9 @@ export class Interpreter {
         } else if (s instanceof CallStatement) {
             if (s.expression instanceof CallExpression)
                 this.invocation(s.expression)
-            else {
-                this.handleUnboundCall(s.expression as UnboundCallExpression);
-            }
+            // else {
+            //     this.handleUnboundCall(s.expression as UnboundCallExpression);
+            // }
         } else if (s instanceof ReturnStatement) {
             if (s.expression) {
                 if (!s.expression.isSimple())
@@ -456,57 +458,57 @@ export class Interpreter {
     }
 
 
-    private handleUnboundCall(exp: UnboundCallExpression): ExpressionEval {
-        const ext =
-            exp.isInstance ?
-                this.extensionTypes.find(t => t.name === (exp.args[0].type as ForeignType).name)?.operations.find(op => op.name === exp.procedureName) :
-                this.extensionProcedures.find(e => e.name == exp.procedureName)
-        if (ext) {
-            const args =
-                exp.args.map(a => this.evaluate(a))
-
-            if (exp.isInstance && args[0].evaluation == null)
-                this.addTraceRuntimeError(exp.args[0], {
-                    type: RuntimeErrorType.NullPointer,
-                    message: "Reference is null",
-                    range: exp.args[0].range
-                })
-
-            // TODO n-arg error
-            // const expected = exp.isInstance ?
-            //     ext.func.length :
-            //     ext.func.length + 1;
-            // if(ext.func.length != expected)
-            //     throw {
-            //         compilation: StaticErrorType.NumberArgumentsMismatch,
-            //         range: exp.range,
-            //         message: `Expected ${expected} arguments (not ${args.length - 1})`
-            //     }
-            this.addTrace(exp, true, false, undefined, undefined, undefined, undefined)
-            let res: ExpressionEval | undefined
-            try {
-                res = ext.func(args)
-                this.addTrace(exp, false, true, res.evaluation, res.materialization, undefined, res.extension)
-
-            } catch (error: any) {
-                this.addTraceRuntimeError(exp, {
-                    type: error.runtimeError,
-                    message: error.message,
-                    range: exp.range
-                })
-            }
-            return {
-                evaluation: res?.evaluation,
-                materialization: res?.materialization
-            }
-        } else {
-            throw {
-                compilation: StaticErrorType.MethodNotFound,
-                range: exp.range,
-                message: `No method named '${exp.procedureName}' found`,
-            }
-        }
-    }
+    // private handleUnboundCall(exp: UnboundCallExpression): ExpressionEval {
+    //     const ext =
+    //         exp.isInstance ?
+    //             this.extensionTypes.find(t => t.name === (exp.args[0].type as ForeignType).name)?.operations.find(op => op.name === exp.procedureName) :
+    //             this.extensionProcedures.find(e => e.name == exp.procedureName)
+    //     if (ext) {
+    //         const args =
+    //             exp.args.map(a => this.evaluate(a))
+    //
+    //         if (exp.isInstance && args[0].evaluation == null)
+    //             this.addTraceRuntimeError(exp.args[0], {
+    //                 type: RuntimeErrorType.NullPointer,
+    //                 message: "Reference is null",
+    //                 range: exp.args[0].range
+    //             })
+    //
+    //         // TODO n-arg error
+    //         // const expected = exp.isInstance ?
+    //         //     ext.func.length :
+    //         //     ext.func.length + 1;
+    //         // if(ext.func.length != expected)
+    //         //     throw {
+    //         //         compilation: StaticErrorType.NumberArgumentsMismatch,
+    //         //         range: exp.range,
+    //         //         message: `Expected ${expected} arguments (not ${args.length - 1})`
+    //         //     }
+    //         this.addTrace(exp, true, false, undefined, undefined, undefined, undefined)
+    //         let res: ExpressionEval | undefined
+    //         try {
+    //             res = ext.func(args)
+    //             this.addTrace(exp, false, true, res.evaluation, res.materialization, undefined, res.extension)
+    //
+    //         } catch (error: any) {
+    //             this.addTraceRuntimeError(exp, {
+    //                 type: error.runtimeError,
+    //                 message: error.message,
+    //                 range: exp.range
+    //             })
+    //         }
+    //         return {
+    //             evaluation: res?.evaluation,
+    //             materialization: res?.materialization
+    //         }
+    //     } else {
+    //         throw {
+    //             compilation: StaticErrorType.MethodNotFound,
+    //             range: exp.range,
+    //             message: `No method named '${exp.procedureName}' found`,
+    //         }
+    //     }
+    // }
 
     private materialize(e: Expression): string | undefined {
         if (e instanceof Variable) {
@@ -518,7 +520,7 @@ export class Interpreter {
         } else if (e instanceof BinaryExpression) {
             return this.materialize(e.left) + " " + e.operator + " " + this.materialize(e.right)
         } else if (e instanceof CallExpression) {
-            return e.procedure.name + "(" + e.args.map(a => this.materialize(a)).join(", ") + ")"
+            return e.procedure?.name + "(" + e.args.map(a => this.materialize(a)).join(", ") + ")"
         } else {
             let text = e.range?.text
             if (e.type == PrimitiveType.DOUBLE && text?.indexOf('.') == -1)
@@ -670,9 +672,11 @@ export class Interpreter {
         } else if (e instanceof CallExpression) {
             return this.invocation(e as CallExpression, isReturn)
 
-        } else if (e instanceof UnboundCallExpression) {
-            return this.handleUnboundCall(e)
-        } else if (e instanceof NewObjectExpression) {
+        }
+        // else if (e instanceof UnboundCallExpression) {
+        //     return this.handleUnboundCall(e)
+        // }
+        else if (e instanceof NewObjectExpression) {
             if (!(e.type instanceof TypeDeclaration))
                 throw new Error("Cannot instantiate a non-object type")
             const obj: any = {$type: e.type.name}
@@ -695,13 +699,15 @@ export class Interpreter {
             const materialization = `new ${e.type.name}(${args.map(a => a.materialization || a.evaluation).join(", ")})`;
             this.addTrace(e, true, false, obj);
             if (!e.type.isRecord) {
+
+                // TODO to translation
                 const constructor = this.procedures.find(procedure =>
                     procedure.instance &&
                     procedure.name === "$init" &&
                     procedure.parameters[0]?.type === e.type
                 );
                 if (constructor) {
-                    const constructorCall = new CallExpression(e.range as Range, constructor, e.args, true);
+                    const constructorCall = new CallExpression(e.range as Range, constructor, e.range as Range, e.args, true);
                     this.invocation(
                         constructorCall,
                         false,
@@ -824,7 +830,11 @@ export class Interpreter {
                 }
             )
         const p = call.procedure
-
+        if(!p)
+            return {
+                evaluation: undefined,
+                materialization: undefined
+            }
         let thisVal: ExpressionEval | undefined = undefined
         let args = call.args
         const variables: Map<string, TraceVariable> = new Map()
@@ -865,33 +875,40 @@ export class Interpreter {
 
         this.addTrace(call, true, isReturn, undefined, mat)
 
-        this.scope.push({
-            variables
-        })
+        if(p.foreignCode) {
+            const foreignEval = p.foreignCode(argValues)
+            this.addCallTraceEnd(call, undefined, undefined)
+            return foreignEval
+        }
+        else {
+            this.scope.push({
+                variables
+            })
 
-        try {
-            p.body?.statements?.forEach(s => this.execute(s));
-        } catch (e: any) {
-            if ('evaluation' in e) {
-                this.addCallTraceEnd(call, e.evaluation, e.materialization)
-                this.scope.pop()
-                return e
-            } else
-                throw e
-        }
-        if (call.procedure.returnType != PrimitiveType.VOID) {
-            throw {
-                range: p.nameRange,
-                type: StaticErrorType.MissingReturn,
-                message: `Procedure ${p.name} is expected to return a value of type ${p.returnType} but no return statement was reached`
+            try {
+                p.body?.statements?.forEach(s => this.execute(s));
+            } catch (e: any) {
+                if ('evaluation' in e) {
+                    this.addCallTraceEnd(call, e.evaluation, e.materialization)
+                    this.scope.pop()
+                    return e
+                } else
+                    throw e
             }
-        }
-        this.addTraceRange(p?.body?.endRange, false, false, undefined, undefined, undefined, "invocation-termination")
-        this.addCallTraceEnd(call, undefined, undefined)
-        this.scope.pop()
-        return {
-            evaluation: undefined,
-            materialization: undefined
+            if (call.procedure?.returnType != PrimitiveType.VOID) {
+                throw {
+                    range: p.nameRange,
+                    type: StaticErrorType.MissingReturn,
+                    message: `Procedure ${p.name} is expected to return a value of type ${p.returnType} but no return statement was reached`
+                }
+            }
+            this.addTraceRange(p?.body?.endRange, false, false, undefined, undefined, undefined, "invocation-termination")
+            this.addCallTraceEnd(call, undefined, undefined)
+            this.scope.pop()
+            return {
+                evaluation: undefined,
+                materialization: undefined
+            }
         }
     }
 

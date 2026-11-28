@@ -50,8 +50,8 @@ export function cases(code: string, ...tests: [string, any][]) {
     })
 }
 
-export function compileAssert(code: string): Program {
-    const compilation = new JavaCompiler().compile(code)
+export function compileAssert(code: string, compiler: JavaCompiler = new JavaCompiler()): Program {
+    const compilation = compiler.compile(code)
     if(compilation.errors.length != 0) {
         console.table(compilation.errors[0])
         assert.fail(`Compilation error: ${compilation.errors[0].message}`)
@@ -59,10 +59,15 @@ export function compileAssert(code: string): Program {
     return compilation.program!
 }
 
+export function assertCompileCall(program: Program, call: string): Expression {
+    const callExp = new JavaCompiler().compileCall(program, call)
+    assert(callExp instanceof Expression)
+    return callExp as Expression
+}
 export function compileRunAssert(code: string, call?: string, interpreter: Interpreter = new Interpreter()) {
     const program = compileAssert(code)
-    const callExp = call ? new JavaCompiler().compileCall(program, call) : undefined;
-    const res = interpreter.runProgram(program, callExp as Expression)
+    const callExp = call ? assertCompileCall(program, call) : undefined
+    const res = interpreter.runProgram(program, callExp)
     assert.equal(res.runtimeError, undefined)
     return res
 }

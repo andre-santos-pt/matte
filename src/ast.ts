@@ -9,6 +9,7 @@ import {
     Token
 } from "antlr4";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
+import {ExpressionEval} from "./Interpreter";
 
 export class StaticError {
     range: Range;
@@ -54,6 +55,7 @@ export interface CompilationResult {
 }
 
 export interface Compiler {
+    include(src: string): void
     compile(src: string): CompilationResult
     compileCall(program: Program, call: string): Expression | StaticError
     toSourceCode(program: Program) : string
@@ -221,6 +223,7 @@ export class Procedure extends ASTNode {
     returnType?: Type;
     returnTypeRange?: Range;
     body?: BlockStatement;
+    foreignCode ?:(...args: any[]) => ExpressionEval
 
     constructor(range: Range | undefined, name: string, nameRange: Range | undefined, instance: boolean, parameters: Declaration[], returnType?: Type, returnTypeRange?: Range, body?: BlockStatement) {
         super(range);
@@ -977,14 +980,16 @@ export class LogicalExpression extends BinaryExpression {
 
 
 export class CallExpression extends Expression {
-    procedure: Procedure;
+    procedure: Procedure | undefined;
+    procedureNameRange: Range;
     args: Expression[];
     instanceCall: boolean;
 
-    constructor(range: Range, proc: Procedure, args: Expression[], instanceCall: boolean) {
+    constructor(range: Range, proc: Procedure | undefined, procedureNameRange: Range, args: Expression[], instanceCall: boolean) {
         // TODO arg types
-        super(range, proc.returnType);
+        super(range, proc instanceof Procedure ? proc.returnType : undefined);
         this.procedure = proc;
+        this.procedureNameRange = procedureNameRange;
         this.args = args;
         this.instanceCall = instanceCall;
     }
@@ -992,6 +997,16 @@ export class CallExpression extends Expression {
     getChildren(): Expression[] {
         return this.args
     }
+
+    validate(errors: StaticError[]) {
+        if(!this.procedure)
+            errors.push({
+                message: `Method not found`,
+                type: StaticErrorType.MethodNotFound,
+                range: this.procedureNameRange
+            })
+    }
+
 }
 
 export class UnboundCallExpression extends Expression {
