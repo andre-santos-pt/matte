@@ -27,6 +27,7 @@ export enum StaticErrorType {
     SyntaxError = "SYNTAX",
     UndeclaredVariable = "VAR_NOT_FOUND",
     DuplicateVariable = "DUP_VAR",
+    TypeNotFound = "TYPE_NOT_FOUND",
     TypeMismatch = "TYPE_MISMATCH",
     MethodNotFound = "METHOD_NOT_FOUND",
     MissingReturn = "MISSING_RETURN",
@@ -96,7 +97,7 @@ export class ExtensionType {
     }
 }
 
-export type Type = PrimitiveType | TypeDeclaration | ArrayType | ForeignType
+export type Type = PrimitiveType | TypeDeclaration | ArrayType
 
 export enum PrimitiveType {
     INT = "int",
@@ -105,8 +106,8 @@ export enum PrimitiveType {
     BOOLEAN = "boolean",
     STRING = "String",
     VOID = "void",
-    NULL = "null", // TODO revise
-    ANY = "any" // TODO revise
+    NULL = "null",
+    ANY = "any"
 }
 
 export function typeName(type?: Type): string | undefined {
@@ -117,8 +118,6 @@ export function typeName(type?: Type): string | undefined {
     else if(type == PrimitiveType.NULL)
         return "null"
     else if (type instanceof TypeDeclaration)
-        return type.name
-    else if (type instanceof ForeignType)
         return type.name
     else if (type instanceof ArrayType)
         return typeName(type.componentType as Type) + "[]"
@@ -139,7 +138,7 @@ export function isBooleanType(type?: Type) {
 }
 
 export function isReferenceType(type?: Type) {
-    return type instanceof ArrayType || type instanceof TypeDeclaration || type instanceof ForeignType
+    return type instanceof ArrayType || type instanceof TypeDeclaration
 }
 
 function isSameType(a: Type | undefined, b: Type | undefined): boolean {
@@ -147,8 +146,6 @@ function isSameType(a: Type | undefined, b: Type | undefined): boolean {
         return a == b
     else if (a instanceof ArrayType)
         return b instanceof ArrayType && (isSameType(a.componentType, b.componentType) || a.componentType == undefined || b.componentType == undefined)
-    else if (a instanceof ForeignType)
-        return b instanceof ForeignType && a.name == b.name
     else
         return false
 }
@@ -164,8 +161,6 @@ export function typeCompatibleWith(a: Type | undefined, b: Type | undefined): bo
         return a == PrimitiveType.NULL || a instanceof ArrayType && (isSameType(a.componentType, b.componentType))
     else if (b instanceof TypeDeclaration)
         return a == PrimitiveType.NULL || a instanceof TypeDeclaration && (a.name == b.name)
-    else if (b instanceof ForeignType)
-        return a == PrimitiveType.NULL || a instanceof ForeignType && a.name == b.name
     else
         return false
 }
@@ -182,19 +177,6 @@ export class ArrayType {
     toString(): string {
         const t = this.componentType ? typeName(this.componentType) : "?"
         return t + "[]"
-    }
-}
-
-// TODO: remove
-export class ForeignType {
-    name: string
-
-    constructor(name: string) {
-        this.name = name
-    }
-
-    toString(): string {
-        return this.name
     }
 }
 
@@ -381,11 +363,11 @@ export class Declaration extends Statement {
     name: string;
     nameRange?: Range;
     immutable: boolean;
-    type: Type;
+    type: Type | string | undefined;
     typeRange?: Range;
     initializer?: Expression;
 
-    constructor(range: Range | undefined, name: string, nameRange: Range | undefined, immutable: boolean, type: Type, typeRange: Range | undefined, initializer?: Expression) {
+    constructor(range: Range | undefined, name: string, nameRange: Range | undefined, immutable: boolean, type: Type | string | undefined, typeRange: Range | undefined, initializer?: Expression) {
         if(initializer instanceof ArrayLiteralExpression && initializer.elements.length == 0)
             (initializer as ArrayLiteralExpression).type = type
 
@@ -398,6 +380,10 @@ export class Declaration extends Statement {
         this.initializer = initializer;
     }
 
+    typeResolved(): boolean {
+        return typeof this.type !== "string";
+    }
+
     validate(errors: StaticError[]) {
         if (this.initializer && this.initializer.type && !typeCompatibleWith(this.initializer.type, this.type))
         errors.push(
@@ -407,7 +393,7 @@ export class Declaration extends Statement {
                 range: this.initializer.range as Range,
                 detail: {
                     related: [this.typeRange],
-                    expected: this.type.toString(),
+                    expected: this.type?.toString(),
                     found: this.initializer.type.toString()
                 }
             }
@@ -568,9 +554,9 @@ export class ReturnStatement extends Statement {
 }
 
 export class CallStatement extends Statement {
-    expression: CallExpression | UnboundCallExpression
+    expression: CallExpression
 
-    constructor(range: Range, expression: CallExpression | UnboundCallExpression) {
+    constructor(range: Range, expression: CallExpression) {
         super(range);
         this.expression = expression;
     }
@@ -811,11 +797,11 @@ export class ArrayLiteralExpression extends Expression {
 }
 
 export class ArrayAllocationExpression extends Expression {
-    componentType: Type
+    componentType: Type | string;
     dimensions: Expression[];
 
-    constructor(range: Range, componentType: Type, dimensions: Expression[]) {
-        super(range, dimensions.reduce<Type>(type => new ArrayType(type), componentType));
+    constructor(range: Range, componentType: Type | string, dimensions: Expression[]) {
+        super(range, dimensions.reduce<Type | string>(type => new ArrayType(type), componentType));
         this.componentType = componentType;
         this.dimensions = dimensions;
     }
@@ -1047,28 +1033,11 @@ export class CallExpression extends Expression {
 
 }
 
-export class UnboundCallExpression extends Expression {
-    procedureName: string;
-    isInstance: boolean;
-    args: Expression[];
-
-    constructor(range: Range, procedureName: string, isInstance: boolean, args: Expression[]) {
-        super(range, undefined);
-        this.procedureName = procedureName;
-        this.isInstance = isInstance;
-        this.args = args;
-    }
-
-    getChildren(): Expression[] {
-        return this.args
-    }
-}
-
 export class NewObjectExpression extends Expression {
-    type: Type;
+    type: Type | undefined;
     args: Expression[];
 
-    constructor(range: Range, type: Type, args: Expression[]) {
+    constructor(range: Range, type: Type | undefined, args: Expression[]) {
         // TODO arg types
         super(range, type);
         this.type = type;
@@ -1082,21 +1051,6 @@ export class NewObjectExpression extends Expression {
                 type: StaticErrorType.TypeMismatch,
                 range: this.range as Range
             })
-    }
-
-    getChildren(): Expression[] {
-        return this.args
-    }
-}
-
-export class UnboundNewObjectExpression extends Expression {
-    typeName: string;
-    args: Expression[];
-
-    constructor(range: Range, typeName: string, args: Expression[]) {
-        super(range, new ForeignType(typeName));
-        this.typeName = typeName;
-        this.args = args;
     }
 
     getChildren(): Expression[] {
@@ -1261,12 +1215,8 @@ export class ASTVisitor {
             this.visitArrayLengthExpression(node);
         else if (node instanceof CallExpression)
             this.visitCallExpression(node);
-        else if (node instanceof UnboundCallExpression)
-            this.visitUnboundCallExpression(node);
         else if (node instanceof NewObjectExpression)
             this.visitNewObjectExpression(node);
-        else if (node instanceof UnboundNewObjectExpression)
-            this.visitUnboundNewObjectExpression(node);
         else if (node instanceof FieldAccessExpression)
             this.visitFieldAccessExpression(node);
     }
@@ -1401,15 +1351,7 @@ export class ASTVisitor {
         this.visitExpression(expression);
     }
 
-    visitUnboundCallExpression(expression: UnboundCallExpression): void {
-        this.visitExpression(expression);
-    }
-
     visitNewObjectExpression(expression: NewObjectExpression): void {
-        this.visitExpression(expression);
-    }
-
-    visitUnboundNewObjectExpression(expression: UnboundNewObjectExpression): void {
         this.visitExpression(expression);
     }
 

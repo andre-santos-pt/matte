@@ -78,7 +78,6 @@ import {
     DoubleLiteral,
     Expression, ExtensionProcedure, ExtensionType,
     FieldAccessExpression,
-    ForeignType,
     IfStatement,
     IntLiteral,
     LogicalExpression,
@@ -99,8 +98,6 @@ import {
     TypeDeclaration,
     typeName,
     UnaryExpression,
-    UnboundCallExpression,
-    UnboundNewObjectExpression,
     Variable,
     WhileStatement
 } from "./ast";
@@ -153,11 +150,6 @@ export class JavaCompiler implements Compiler {
         } catch (err) {
             return err as StaticError
         }
-        // if(callExp instanceof UnboundCallExpression)
-        //     return {
-        //
-        //     }
-
     }
 
     toSourceCode(program: Program): string {
@@ -166,7 +158,7 @@ export class JavaCompiler implements Compiler {
 
     private createProcedureFromExtension(ext: ExtensionProcedure, instanceType: Type | undefined): Procedure {
         const params: Declaration[] = []
-        if(instanceType)
+        if (instanceType)
             params.push(new Declaration(undefined, "this", undefined, true, instanceType, undefined))
         params.push(...ext.paramTypes.map((t, i) => new Declaration(undefined, `$${i}`, undefined, true, t, undefined, undefined)))
         const proc = new Procedure(undefined, ext.name, undefined, instanceType != undefined, params, ext.returnType)
@@ -362,13 +354,20 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             }
         })
         const range = this.rangeTerminal(idCtx)
-        return new Declaration(range, name, range, false, new ForeignType(name), undefined) // TODO revise Foreign type
+        return new Declaration(range, name, range, false, undefined, undefined) // TODO revise Foreign type
     }
 
 
     findType(ctx: TypeContext): Type | undefined {
         const name = ctx._id.text
         let type: Type | undefined = this.program.findSingleType(name)
+        if (!type) {
+            this.errors.push({
+                type: StaticErrorType.TypeNotFound,
+                range: this.rangeContext(ctx),
+                message: `Type not found: ${mark(name)}`
+            })
+        }
         for (let d = 0; d < ctx.arrayDim_list().length; d++)
             type = new ArrayType(type)
         return type
@@ -406,7 +405,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                             p._id.text,
                             this.rangeToken(p._id),
                             false,
-                            type ? type : new ForeignType(p.type_().getText()),
+                            type ?? p.type_().getText(),
                             this.rangeContext(p.type_()),
                         )
                     }) : []
@@ -417,7 +416,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                         this.rangeToken(mctx._id),
                         false,
                         params,
-                        type ? type : new ForeignType(mctx.type_().getText()),
+                        type,
                         this.rangeContext(mctx.type_()),
                         undefined
                     ))
@@ -493,7 +492,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 p._id.text,
                 this.rangeToken(p._id),
                 true,
-                type ? type : new ForeignType(p.type_().getText()),
+                type ?? p.type_().getText(),
                 this.rangeContext(p.type_())
             )
             typedec.fields.push(dec)
@@ -504,7 +503,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 undefined,
                 true,
                 [new Declaration(this.rangeToken(ctx._id), "this", undefined, true, typedec, undefined)],
-                type ? type : new ForeignType(p.type_().getText()),
+                type,
                 this.rangeContext(p.type_()),
                 new BlockStatement(undefined, [
                     new ReturnStatement(undefined, new Variable(undefined, dec))
@@ -522,7 +521,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 p._id.text,
                 this.rangeToken(p._id),
                 true,
-                type ? type : new ForeignType(p.type_().getText()),
+                type ?? p.type_().getText(),
                 this.rangeContext(p.type_())
             )
         }) : []
@@ -534,7 +533,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             this.rangeToken(mctx._id),
             true,
             [new Declaration(undefined, "this", undefined, true, typedec, undefined)].concat(params),
-            type ? type : new ForeignType(mctx.type_().getText()),
+            type,
             this.rangeContext(mctx.type_()),
             undefined
         ))
@@ -552,7 +551,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                     f.field().ID().getText(),
                     this.rangeToken(f.field()._id),
                     f.field().FINAL() != null,
-                    this.findType(f.field().type_()) ?? new ForeignType(f.field().type_().getText()),
+                    this.findType(f.field().type_()) ?? f.field().type_().getText(),
                     this.rangeContext(f.field().type_()),
                     f.field().exp() ? this.expToAST(f.field().exp()) : undefined
                 )
@@ -592,7 +591,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 param._id.text,
                 this.rangeToken(param._id),
                 true,
-                type ?? new ForeignType(param.type_().getText()),
+                type ?? param.type_().getText(),
                 this.rangeContext(param.type_())
             );
         }) ?? [];
@@ -620,7 +619,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 param._id.text,
                 this.rangeToken(param._id),
                 false,
-                type ?? new ForeignType(param.type_().getText()),
+                type ?? param.type_().getText(),
                 this.rangeContext(param.type_())
             ));
         });
@@ -642,7 +641,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 p._id.text,
                 this.rangeToken(p._id),
                 false,
-                type ? type : new ForeignType(p.type_().getText()),
+                type ?? p.type_().getText(),
                 this.rangeContext(p.type_())
             ))
         })
@@ -739,7 +738,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             ctx._id.text,
             this.rangeToken(ctx._id),
             ctx.FINAL() != null,
-            type ? type : new ForeignType(ctx.type_()?.getText() ?? ctx._id.text),
+            type ?? ctx.type_()?.getText(),
             inferred ? this.rangeTerminal(ctx.VAR()!) : this.rangeContext(ctx.type_()),
             exp
         )
@@ -999,7 +998,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             let type: Type | undefined = this.program.findSingleType(typeName)
             return new ArrayAllocationExpression(
                 this.rangeContext(ctx),
-                type ? type : new ForeignType(typeName),
+                type ?? typeName,
                 ctx.dimensions().exp_list().map(dimension => this.expToAST(dimension))
             )
         } else if (ctx instanceof ArrayExprContext)
@@ -1061,7 +1060,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 range: this.rangeContext(expCtx)
             })
             const args = [target].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
-            return new UnboundCallExpression(this.rangeContext(ctx), callCtx._id.text, true, args)
+            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
         }
 
         const args = [this.expToAST(expCtx)].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
@@ -1070,20 +1069,13 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         if (target.type instanceof TypeDeclaration)
             proc = this.findMethodInType(target.type, callCtx._id.text)
-        else if (target.type instanceof ForeignType)
-            return new UnboundCallExpression(
-                this.rangeContext(ctx),
-                callCtx._id.text,
-                true,
-                args
-            )
         else {
             this.errors.push({
                 message: "Unsupported target: " + expCtx.getText(),
                 type: StaticErrorType.Unsupported,
                 range: this.rangeContext(expCtx)
             })
-            return new UnboundCallExpression(this.rangeContext(ctx), callCtx._id.text, true, args)
+            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args,true)
         }
 
         if (!proc) {
@@ -1093,7 +1085,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 range: this.rangeToken(callCtx._id),
                 detail: "AST-instanceCall"
             })
-            return new UnboundCallExpression(this.rangeContext(ctx), callCtx._id.text, true, args)
+            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
         }
 
 
@@ -1111,30 +1103,23 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     private handleNewCall(ctx: ObjectAllocExprContext) {
         const type = this.program.findSingleType(ctx.newCall()._typeName.text)
         const args = ctx.newCall()._args ? ctx.newCall()._args.exp_list().map(e => this.expToAST(e)) : [];
-        if (type) {
-            if (type instanceof TypeDeclaration && !type.isRecord) {
-                const constructor = this.findMethodInType(type, "$init");
-                if (constructor)
-                    this.checkArgs(ctx.newCall()?.expList()?.exp_list() ?? [ctx.newCall()], args, constructor, 1);
-                else if (args.length > 0) {
-                    this.errors.push({
-                        message: `Class '${type.name}' has no constructor accepting arguments`,
-                        type: StaticErrorType.NumberArgumentsMismatch,
-                        range: this.rangeContext(ctx)
-                    });
-                }
+        if (type instanceof TypeDeclaration && !type.isRecord) {
+            const constructor = this.findMethodInType(type, "$init");
+            if (constructor)
+                this.checkArgs(ctx.newCall()?.expList()?.exp_list() ?? [ctx.newCall()], args, constructor, 1);
+            else if (args.length > 0) {
+                this.errors.push({
+                    message: `Class '${type.name}' has no constructor accepting arguments`,
+                    type: StaticErrorType.NumberArgumentsMismatch,
+                    range: this.rangeContext(ctx)
+                });
             }
-            return new NewObjectExpression(
-                this.rangeContext(ctx),
-                type,
-                args
-            )
-        } else
-            return new UnboundNewObjectExpression(
-                this.rangeContext(ctx),
-                ctx.newCall()._typeName.text,
-                args
-            )
+        }
+        return new NewObjectExpression(
+            this.rangeContext(ctx),
+            type,
+            args
+        )
     }
 
     private handleCall(ctx: CallContext) {
@@ -1315,7 +1300,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
                 rangeContext(ctx), type, args
             )
         else
-            return new UnboundNewObjectExpression(
+            return new NewObjectExpression(
                 rangeContext(ctx),
                 typeId,
                 args
@@ -1434,7 +1419,7 @@ function getJavaCode(program: Program): string {
     return [...typeDeclarations, ...procedures].join("\n\n")
 }
 
-function renderType(type: Type): string {
+function renderType(type: Type | undefined): string {
     return typeName(type) ?? "Object"
 }
 
@@ -1563,17 +1548,8 @@ function renderExpression(expression: Expression): string {
             : ""
         return `${receiver}${expression.procedure instanceof Procedure ? expression.procedure?.name : expression.procedure}(${args.map(renderExpression).join(", ")})`
     }
-    if (expression instanceof UnboundCallExpression) {
-        const args = expression.isInstance ? expression.args.slice(1) : expression.args
-        const receiver = expression.isInstance && expression.args[0]
-            ? `${renderExpression(expression.args[0])}.`
-            : ""
-        return `${receiver}${expression.procedureName}(${args.map(renderExpression).join(", ")})`
-    }
     if (expression instanceof NewObjectExpression)
         return `new ${typeName(expression.type)}(${expression.args.map(renderExpression).join(", ")})`
-    if (expression instanceof UnboundNewObjectExpression)
-        return `new ${expression.typeName}(${expression.args.map(renderExpression).join(", ")})`
     if (expression instanceof FieldAccessExpression)
         return `${renderExpression(expression.target)}.${expression.fieldName}`
 

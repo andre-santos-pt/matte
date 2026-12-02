@@ -18,8 +18,8 @@ import {
     ConditionalExpression,
     Declaration,
     DoubleLiteral,
-    Expression, ExtensionProcedure,
-    FieldAccessExpression, ForeignType,
+    Expression,
+    FieldAccessExpression,
     IfStatement,
     IntLiteral,
     NewObjectExpression,
@@ -35,8 +35,6 @@ import {
     Type,
     TypeDeclaration,
     UnaryExpression,
-    UnboundCallExpression,
-    UnboundNewObjectExpression,
     Variable,
     WhileStatement
 } from "./ast";
@@ -87,7 +85,7 @@ interface StackFrame {
 
 interface TraceVariable {
     name: string;
-    type: Type;
+    type: Type | undefined;
     evaluation: any;
     materialization: any;
     declaration?: Range;
@@ -120,6 +118,35 @@ export class Interpreter {
 
     traceOn: boolean = true
 
+    private cloneStackFrame(frame: StackFrame): StackFrame {
+        return {
+            variables: new Map(Array.from(frame.variables, ([name, variable]) => [
+                name,
+                {...variable, evaluation: structuredClone(variable.evaluation)}
+            ]))
+        }
+    }
+
+    private cloneTrace(entry?: TraceEntry, clones = new Map<TraceEntry, TraceEntry>()): TraceEntry | undefined {
+        if (!entry)
+            return undefined
+        const existing = clones.get(entry)
+        if (existing)
+            return existing
+
+        const copy: TraceEntry = {
+            ...entry,
+            stack: this.cloneStackFrame(entry.stack),
+            evaluation: structuredClone(entry.evaluation),
+            children: entry.children ? [] : undefined,
+            parent: undefined
+        }
+        clones.set(entry, copy)
+        copy.children = entry.children?.map(child => this.cloneTrace(child, clones)!)
+        copy.parent = this.cloneTrace(entry.parent, clones)
+        return copy
+    }
+
 
     private clearState() {
         this.scope = []
@@ -137,7 +164,7 @@ export class Interpreter {
             })
             if(this.traceOn) {
                 this.trace = {
-                    stack: structuredClone(last(this.scope)),
+                    stack: this.cloneStackFrame(last(this.scope)),
                     children: [],
                 }
                 this.traceStack.push(this.trace)
@@ -152,7 +179,7 @@ export class Interpreter {
                     runtimeError: undefined,
                     result: undefined,
                     type: undefined,
-                    trace: structuredClone(this.trace),
+                    trace: this.cloneTrace(this.trace),
                 }
             })
         } else {
@@ -169,12 +196,19 @@ export class Interpreter {
                 throw {
                     message: "no method call"
                 }
+            if (this.traceOn) {
+                this.trace = {
+                    stack: {variables: new Map()},
+                    children: []
+                }
+                this.traceStack.push(this.trace)
+            }
             //     const call = main ? new CallExpression(new Range(0, "main()".length, 1, 1, "main()"), main, [], false) : undefined
             return this.tryRun(() => ({
                 runtimeError: undefined,
                 result: this.evaluate(call as Expression),
                 type: call?.type,
-                trace: structuredClone(this.trace),
+                trace: this.cloneTrace(this.trace),
             }));
         }
     }
@@ -187,7 +221,7 @@ export class Interpreter {
                 return {
                     runtimeError: e.runtimeError,
                     result: undefined,
-                    trace: structuredClone(this.trace)
+                    trace: this.cloneTrace(this.trace)
                 }
             } else throw e
         }
@@ -264,7 +298,7 @@ export class Interpreter {
             return
 
         const entry = {
-            stack: this.scope.length == 0 ? {variables: new Map()} : structuredClone(last(this.scope)),
+            stack: this.scope.length == 0 ? {variables: new Map()} : this.cloneStackFrame(last(this.scope)),
             range,
             materialization,
             evaluation: structuredClone(evaluation),
@@ -285,7 +319,7 @@ export class Interpreter {
             return
 
         last(this.traceStack).children?.push({
-            stack: structuredClone(last(this.scope)),
+            stack: this.cloneStackFrame(last(this.scope)),
             range: node.range,
             error
         });
@@ -419,58 +453,6 @@ export class Interpreter {
             throw new Error("Unsupported statement type: " + (s as any).constructor.name);
     }
 
-
-    // private handleUnboundCall(exp: UnboundCallExpression): ExpressionEval {
-    //     const ext =
-    //         exp.isInstance ?
-    //             this.extensionTypes.find(t => t.name === (exp.args[0].type as ForeignType).name)?.operations.find(op => op.name === exp.procedureName) :
-    //             this.extensionProcedures.find(e => e.name == exp.procedureName)
-    //     if (ext) {
-    //         const args =
-    //             exp.args.map(a => this.evaluate(a))
-    //
-    //         if (exp.isInstance && args[0].evaluation == null)
-    //             this.addTraceRuntimeError(exp.args[0], {
-    //                 type: RuntimeErrorType.NullPointer,
-    //                 message: "Reference is null",
-    //                 range: exp.args[0].range
-    //             })
-    //
-    //         // TODO n-arg error
-    //         // const expected = exp.isInstance ?
-    //         //     ext.func.length :
-    //         //     ext.func.length + 1;
-    //         // if(ext.func.length != expected)
-    //         //     throw {
-    //         //         compilation: StaticErrorType.NumberArgumentsMismatch,
-    //         //         range: exp.range,
-    //         //         message: `Expected ${expected} arguments (not ${args.length - 1})`
-    //         //     }
-    //         this.addTrace(exp, true, false, undefined, undefined, undefined, undefined)
-    //         let res: ExpressionEval | undefined
-    //         try {
-    //             res = ext.func(args)
-    //             this.addTrace(exp, false, true, res.evaluation, res.materialization, undefined, res.extension)
-    //
-    //         } catch (error: any) {
-    //             this.addTraceRuntimeError(exp, {
-    //                 type: error.runtimeError,
-    //                 message: error.message,
-    //                 range: exp.range
-    //             })
-    //         }
-    //         return {
-    //             evaluation: res?.evaluation,
-    //             materialization: res?.materialization
-    //         }
-    //     } else {
-    //         throw {
-    //             compilation: StaticErrorType.MethodNotFound,
-    //             range: exp.range,
-    //             message: `No method named '${exp.procedureName}' found`,
-    //         }
-    //     }
-    // }
 
     private materialize(e: Expression): string | undefined {
         if (e instanceof Variable) {
@@ -670,7 +652,7 @@ export class Interpreter {
                 );
                 if (constructor) {
                     const constructorCall = new CallExpression(e.range as Range, constructor, e.range as Range, e.args, true);
-                    this.invocation(
+                    const constructorResult = this.invocation(
                         constructorCall,
                         false,
                         {
@@ -680,6 +662,13 @@ export class Interpreter {
                         },
                         args
                     );
+                    if (constructor.foreignCode && constructorResult.evaluation !== undefined) {
+                        return {
+                            ...constructorResult,
+                            materialization: constructorResult.materialization ?? materialization,
+                            uuid: constructorResult.uuid ?? crypto.randomUUID()
+                        };
+                    }
                 }
             }
             return {
@@ -688,18 +677,6 @@ export class Interpreter {
                 uuid: crypto.randomUUID()
             }
         }
-        // else if (e instanceof UnboundNewObjectExpression) {
-        //     const ext = this.extensionTypes.find(t => t.name == e.typeName)?.constProcedure
-        //     if (ext) {
-        //         const args = e.args.map(a => this.evaluate(a).evaluation)
-        //         return ext.func.call(null, args) // TODO uuid
-        //     } else
-        //         throw {
-        //             compilation: StaticErrorType.MethodNotFound,
-        //             range: e.range,
-        //             message: `No type named '${e.typeName}' found`,
-        //         }
-        // }
 
         else if (e instanceof FieldAccessExpression) {
             // TODO null check
@@ -838,10 +815,11 @@ export class Interpreter {
         else
             mat = p.name + "(" + argValues.map(a => a?.materialization).join() + ")"
 
-        this.addTrace(call, true, isReturn, undefined, mat)
+        //this.addTrace(call, true, isReturn, undefined, mat)
 
         if(p.foreignCode) {
-            const foreignEval = p.foreignCode(argValues)
+            const foreignArgs = p.instance ? [thisVal, ...argValues] : argValues
+            const foreignEval = p.foreignCode(foreignArgs)
             this.addCallTraceEnd(call, undefined, undefined)
             return foreignEval
         }
@@ -971,7 +949,7 @@ export class Interpreter {
     }
 
 
-    private defaultEvaluation(type: Type): ExpressionEval {
+    private defaultEvaluation(type: Type | undefined): ExpressionEval {
         if (type == PrimitiveType.INT || type == PrimitiveType.DOUBLE)
             return {
                 evaluation: 0

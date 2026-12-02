@@ -63,9 +63,9 @@ describe('Matte Interpreter Test Extensions', () => {
                 int listLen() {
                     List list = new List();
                     list.add(3);
-                    //list.add(4);
-                    //int len = list.length();
-                    return 0;
+                    list.add(4);
+                    int len = list.length();
+                    return len;
                 }
             `, compiler)
             const interpreter = new Interpreter();
