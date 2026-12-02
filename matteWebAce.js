@@ -8,8 +8,6 @@ import "ace-builds/src-noconflict/theme-solarized_dark";
 
 import MatteAceEditor from "./src/matte-ace-editor.js";
 import {
-    ExtensionProcedure,
-    ExtensionType,
     RuntimeErrorType
 } from "./src/Interpreter.ts";
 import {PrimitiveType} from "./src/ast.ts";
@@ -164,7 +162,7 @@ if (document.documentElement) {
     });
 }
 
-window.Matte = { ExtensionProcedure, ExtensionType, PrimitiveType, RuntimeErrorType };
+window.Matte = { PrimitiveType, RuntimeErrorType };
 
 try {
     customElements.define('matte-ace', MatteAce);

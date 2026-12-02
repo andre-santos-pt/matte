@@ -76,7 +76,7 @@ import {
     ConditionalExpression,
     Declaration,
     DoubleLiteral,
-    Expression,
+    Expression, ExtensionProcedure, ExtensionType,
     FieldAccessExpression,
     ForeignType,
     IfStatement,
@@ -110,7 +110,6 @@ import {CharStreams, CommonTokenStream, Interval, ParserRuleContext, TerminalNod
 import {last} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {checkBracketMatching, checkTokenMisconceptions, MatteErrorListener} from "./MatteErrorListener";
-import {ExtensionProcedure} from "./Interpreter";
 
 export class JavaCompiler implements Compiler {
 
@@ -165,12 +164,26 @@ export class JavaCompiler implements Compiler {
         return getJavaCode(program)
     }
 
-    // TODO to interface
-    addExtensionProcedure(ext: ExtensionProcedure) {
-        const params = [new Declaration(undefined, "tmp", undefined, true, PrimitiveType.INT, undefined, undefined)]
-        const proc = new Procedure(undefined, ext.name, undefined, false, params, ext.returnType)
+    private createProcedureFromExtension(ext: ExtensionProcedure, instanceType: Type | undefined): Procedure {
+        const params: Declaration[] = []
+        if(instanceType)
+            params.push(new Declaration(undefined, "this", undefined, true, instanceType, undefined))
+        params.push(...ext.paramTypes.map((t, i) => new Declaration(undefined, `$${i}`, undefined, true, t, undefined, undefined)))
+        const proc = new Procedure(undefined, ext.name, undefined, instanceType != undefined, params, ext.returnType)
         proc.foreignCode = ext.func
-        this.baseProgram.procedures.push(proc)
+        return proc
+    }
+
+    addExtensionProcedure(ext: ExtensionProcedure) {
+        this.baseProgram.procedures.push(this.createProcedureFromExtension(ext, undefined))
+    }
+
+    addExtensionType(ext: ExtensionType) {
+        const typeDec = new TypeDeclaration(ext.name, undefined, false, [])
+        this.baseProgram.typeDeclarations.push(typeDec)
+
+        this.baseProgram.procedures.push(this.createProcedureFromExtension(ext.constProcedure, typeDec))
+        ext.operations.forEach(op => this.baseProgram.procedures.push(this.createProcedureFromExtension(op, typeDec)))
     }
 }
 

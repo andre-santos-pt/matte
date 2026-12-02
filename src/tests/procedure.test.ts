@@ -1,4 +1,10 @@
-import {cases, compilationError, runtimeError} from "./utils";
+import {
+    cases,
+    compilationError,
+    compileAssert,
+    compileRunAssert,
+    runtimeError
+} from "./utils";
 import {StaticErrorType} from "../ast";
 import {Interpreter, RuntimeErrorType} from "../Interpreter";
 
@@ -166,6 +172,19 @@ describe('Matte Interpreter Test Procedure', () => {
             `,
                 ["t(1)", 50]
             )
+        })
+
+        it('tmp strange', () => {
+            let program = compileRunAssert(`
+                int listLen() {
+                    //List list = new List();
+                    //list.add(3);
+                    //list.add(4);
+                    //int len = list.length();
+                    return 0;
+                }
+            `, "listLen()");
+            console.log(program.result)
         })
     })
 

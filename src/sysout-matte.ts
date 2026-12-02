@@ -1,6 +1,5 @@
 import MatteAceEditor from "./matte-ace-editor";
-import {ExtensionProcedure} from "./Interpreter";
-import {PrimitiveType} from "./ast";
+import {ExtensionProcedure, PrimitiveType} from "./ast";
 
 export function sysout_matte(editor: MatteAceEditor) {
     function prettyPrint(obj: any): string {
@@ -19,7 +18,7 @@ export function sysout_matte(editor: MatteAceEditor) {
     let consoleText: string[] = [];
     const consoleDiv = document.createElement("div");
     consoleDiv.style.cssText = 'padding: 5px; min-height: 50px; font-size: 20px; font-family: monospace; color: white; background-color: black; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; overflow: auto;';
-    editor.addExtensionProcedure(new ExtensionProcedure("println", args => {
+    editor.addExtensionProcedure(new ExtensionProcedure("println", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText + "<br>");
         return {
@@ -27,9 +26,9 @@ export function sysout_matte(editor: MatteAceEditor) {
             materialization: `println(${argsText})`,
             extension: "sysout"
         };
-    }, PrimitiveType.VOID));
+    }));
 
-    editor.addExtensionProcedure(new ExtensionProcedure("print", args => {
+    editor.addExtensionProcedure(new ExtensionProcedure("print", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText);
         return {
@@ -37,7 +36,7 @@ export function sysout_matte(editor: MatteAceEditor) {
             materialization: `print(${argsText})`,
             extension: "sysout"
         };
-    }, PrimitiveType.VOID));
+    }));
 
     editor.beforeRunListeners.push(() => {
         consoleText = [];

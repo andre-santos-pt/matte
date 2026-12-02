@@ -18,7 +18,7 @@ import {
     ConditionalExpression,
     Declaration,
     DoubleLiteral,
-    Expression,
+    Expression, ExtensionProcedure,
     FieldAccessExpression, ForeignType,
     IfStatement,
     IntLiteral,
@@ -102,30 +102,6 @@ export interface ExpressionEval {
 }
 
 
-export class ExtensionProcedure {
-    name: string;
-    func: (...args: any[]) => ExpressionEval;
-    returnType?: Type;
-
-    constructor(name: string, func: (...args: any[]) => ExpressionEval, returnType?: Type) {
-        this.name = name;
-        this.func = func;
-        this.returnType = returnType;
-    }
-}
-
-export class ExtensionType {
-    name: string
-    constProcedure: ExtensionProcedure // TODO multiple constructors
-    operations: ExtensionProcedure[]
-
-    constructor(name: string, constProcedure: ExtensionProcedure, ...operations: ExtensionProcedure[]) {
-        this.name = name
-        this.constProcedure = constProcedure
-        this.operations = operations
-    }
-}
-
 export class Interpreter {
     private readonly maxLoopIterations?: number
     private readonly maxCallStack?: number
@@ -134,9 +110,6 @@ export class Interpreter {
         this.maxLoopIterations = maxLoopIterations
         this.maxCallStack = maxCallStack
     }
-
-    //private readonly extensionProcedures: ExtensionProcedure[] = []
-    private readonly extensionTypes: ExtensionType[] = []
 
     private procedures: Procedure[] = []
 
@@ -153,17 +126,6 @@ export class Interpreter {
         this.traceStack = []
         this.loopCount = new Map()
         this.trace = undefined
-    }
-
-    // addExtensionProcedure(extension: ExtensionProcedure) {
-    //     if (extension.name)
-    //         this.extensionProcedures.push(extension)
-    //     else
-    //         throw Error("extension procedure must have a name")
-    // }
-    //
-    addExtensionType(name: string, constProcedure: ExtensionProcedure, ...operations: ExtensionProcedure[]) {
-        this.extensionTypes.push(new ExtensionType(name, constProcedure, ...operations))
     }
 
     runProgram(program: Program, call?: Expression): InterpreterResult {
@@ -725,18 +687,21 @@ export class Interpreter {
                 materialization,
                 uuid: crypto.randomUUID()
             }
-        } else if (e instanceof UnboundNewObjectExpression) {
-            const ext = this.extensionTypes.find(t => t.name == e.typeName)?.constProcedure
-            if (ext) {
-                const args = e.args.map(a => this.evaluate(a).evaluation)
-                return ext.func.call(null, args) // TODO uuid
-            } else
-                throw {
-                    compilation: StaticErrorType.MethodNotFound,
-                    range: e.range,
-                    message: `No type named '${e.typeName}' found`,
-                }
-        } else if (e instanceof FieldAccessExpression) {
+        }
+        // else if (e instanceof UnboundNewObjectExpression) {
+        //     const ext = this.extensionTypes.find(t => t.name == e.typeName)?.constProcedure
+        //     if (ext) {
+        //         const args = e.args.map(a => this.evaluate(a).evaluation)
+        //         return ext.func.call(null, args) // TODO uuid
+        //     } else
+        //         throw {
+        //             compilation: StaticErrorType.MethodNotFound,
+        //             range: e.range,
+        //             message: `No type named '${e.typeName}' found`,
+        //         }
+        // }
+
+        else if (e instanceof FieldAccessExpression) {
             // TODO null check
             const objVal = this.evaluate(e.target)
             if (objVal.evaluation == null)
@@ -807,7 +772,7 @@ export class Interpreter {
                 materialization: `${array.materialization}.length`
             }
         } else throw {
-            message: "Unsupported expression type:" + (e as any).constructor.name,
+            message: "Unsupported expression type:" + e.range?.text,
             compilation: StaticErrorType.Unsupported,
             range: e.range,
             detail: "INTERPRETER"

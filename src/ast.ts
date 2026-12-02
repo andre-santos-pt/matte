@@ -1,14 +1,5 @@
 import Range from "./Range";
 import {mark, markType} from "./antlr2ast";
-import JavaGrammarVisitor from "./generated/JavaGrammarVisitor";
-import {
-    CommonTokenStream,
-    Interval,
-    ParserRuleContext,
-    TerminalNode,
-    Token
-} from "antlr4";
-import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {ExpressionEval} from "./Interpreter";
 
 export class StaticError {
@@ -59,6 +50,50 @@ export interface Compiler {
     compile(src: string): CompilationResult
     compileCall(program: Program, call: string): Expression | StaticError
     toSourceCode(program: Program) : string
+    addExtensionProcedure(ext: ExtensionProcedure): void
+}
+
+export class ExtensionProcedure {
+    name: string;
+    paramTypes: Type[];
+    returnType: Type;
+    func: (...args: any[]) => ExpressionEval;
+
+    constructor(name: string, paramTypes: Type[], returnType: Type, func: (...args: any[]) => ExpressionEval) {
+        this.name = name;
+        this.paramTypes = paramTypes;
+        this.returnType = returnType;
+        this.func = func;
+       // if(this.func.length != paramTypes.length)
+       //     throw new Error("Parameter count mismatch")
+    }
+
+    arity(): number {
+        return this.paramTypes.length
+    }
+}
+
+export class ExtensionType {
+    name: string
+    constProcedure: ExtensionProcedure // TODO multiple constructors
+    operations: ExtensionProcedure[]
+
+    constructor(name: string, constProcedure: ExtensionProcedure, ...operations: ExtensionProcedure[]) {
+        this.name = name
+        this.constProcedure = constProcedure
+        this.operations = operations
+        // if(constProcedure.arity() == 0){
+        //     throw new Error("Constructor must have one parameter of type " + name)
+        // }
+        if(constProcedure.returnType != PrimitiveType.VOID)
+            throw new Error("Constructor must have void return type")
+        // operations.forEach(o => {
+        //     if(o.arity() == 0)
+        //         throw new Error("Operation " + o.name + " must have the first parameter of type " + name)
+        //     else if(o.paramTypes[0] != this)
+        //         throw new Error("Operation " + o.name + " must have the first parameter of type " + name)
+        // })
+    }
 }
 
 export type Type = PrimitiveType | TypeDeclaration | ArrayType | ForeignType
@@ -70,7 +105,8 @@ export enum PrimitiveType {
     BOOLEAN = "boolean",
     STRING = "String",
     VOID = "void",
-    NULL = "null"
+    NULL = "null", // TODO revise
+    ANY = "any" // TODO revise
 }
 
 export function typeName(type?: Type): string | undefined {
@@ -118,7 +154,9 @@ function isSameType(a: Type | undefined, b: Type | undefined): boolean {
 }
 
 export function typeCompatibleWith(a: Type | undefined, b: Type | undefined): boolean {
-    if(a == PrimitiveType.INT && b == PrimitiveType.DOUBLE)
+    if(b == PrimitiveType.ANY)
+        return true
+    else if(a == PrimitiveType.INT && b == PrimitiveType.DOUBLE)
         return true
     else if(isPrimitiveType(a) && isPrimitiveType(b))
         return a == b
@@ -147,6 +185,7 @@ export class ArrayType {
     }
 }
 
+// TODO: remove
 export class ForeignType {
     name: string
 
@@ -252,8 +291,7 @@ export class Procedure extends ASTNode {
             return false;
         }
 
-        if (this.returnType !== PrimitiveType.VOID &&
-            (!this.body || !alwaysReturns(this.body))) {
+        if (this.returnType !== PrimitiveType.VOID && this.body && !alwaysReturns(this.body)) {
             errors.push({
                 type: StaticErrorType.MissingReturn,
                 range: this.nameRange as Range,
@@ -317,11 +355,11 @@ export class Procedure extends ASTNode {
 
 export class TypeDeclaration extends ASTNode {
     name: string;
-    nameRange: Range;
+    nameRange: Range | undefined;
     isRecord: boolean;
     fields: Declaration[];
 
-    constructor(name: string, nameRange: Range, isRecord: boolean, fields: Declaration[]) {
+    constructor(name: string, nameRange: Range | undefined, isRecord: boolean, fields: Declaration[]) {
         super();
         this.name = name;
         this.nameRange = nameRange;
