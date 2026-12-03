@@ -142,13 +142,18 @@ export class JavaCompiler implements Compiler {
             if (callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
                 return callExp
             else
-                return {
-                    range: new Range(0, call.length, 1, 1, call),
-                    type: StaticErrorType.Unsupported,
-                    message: "Not a valid call or object creation"
-                }
-        } catch (err) {
-            return err as StaticError
+                return  new StaticError(
+                    new Range(0, call.length, 1, 1, call),
+                    StaticErrorType.Unsupported,
+                    "Not a valid call or object creation"
+                )
+        } catch (err: any) {
+            return new StaticError(
+                err.range ?? new Range(0, call.length, 1, 1, call),
+                err.type ?? StaticErrorType.SyntaxError,
+                err.message ?? "Syntax error",
+                err.detail
+            )
         }
     }
 
@@ -1358,6 +1363,7 @@ function rangeTokenTo(from: Token, to: Token): Range {
     );
 }
 
+// TODO unify with checkArgs in AntlrToAST
 function checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure, parameterOffset = 0): StaticError | undefined {
     function toWordOrder(n: number) {
         switch (n) {
@@ -1390,21 +1396,22 @@ function checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure
             }
         }
 
-    args.forEach((arg, index) => {
-        const parameter = proc.parameters[index + parameterOffset];
-        if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression && arg.getChildren().length == 0)
-            arg.type = parameter.type;
+        for (let index = 0; index < args.length; index++) {
+            const arg = args[index];
+            const parameter = proc.parameters[index + parameterOffset];
+            if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression && arg.getChildren().length == 0)
+                arg.type = parameter.type;
 
-        if (!typeCompatibleWith(arg.type, parameter.type))
-            return {
-                message: "The " + toWordOrder(index) + " parameter of method " + mark(proc.name) + " is of type " + markType(parameter.type) + " (not " + markType(arg.type) + ")",
-                type: StaticErrorType.ArgumentTypesMismatch,
-                range: rangeContext(ctx[index]),
-                detail: {
-                    related: [parameter.typeRange]
+            if (!typeCompatibleWith(arg.type, parameter.type))
+                return {
+                    message: "The " + toWordOrder(index) + " parameter of method " + mark(proc.name) + " is of type " + markType(parameter.type) + " (not " + markType(arg.type) + ")",
+                    type: StaticErrorType.ArgumentTypesMismatch,
+                    range: rangeContext(ctx[index]),
+                    detail: {
+                        related: [parameter.typeRange]
+                    }
                 }
-            }
-    })
+        }
 }
 
 function getJavaCode(program: Program): string {

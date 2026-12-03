@@ -22,7 +22,6 @@ describe('Matte Interpreter Test Extensions', () => {
                     }
                 })
             )
-
             const program = compileAssert(`
                 println("hello");
                 println(1);
@@ -73,37 +72,6 @@ describe('Matte Interpreter Test Extensions', () => {
             assert.equal(res.result.evaluation, 2);
         })
 
-        // it('new extension API types', () => {
-        //     const compiler = new JavaCompiler()
-        //     compiler.addExtensionType(
-        //         "List", new ExtensionProcedure(args => {
-        //             return {
-        //                 evaluation: [],
-        //                 materialization: undefined
-        //             }
-        //         },undefined,undefined),
-        //         new ExtensionProcedure(args => {
-        //             args[0].evaluation.push(args[1].evaluation)
-        //             return { evaluation: undefined, materialization: undefined }
-        //         }, PrimitiveType.VOID, "add"),
-        //         new ExtensionProcedure(args => {
-        //             return {evaluation: args[0].evaluation.length, materialization: undefined}
-        //         }, PrimitiveType.INT, "length")
-        //     )
-        //
-        //     const program = compileAssert(`
-        //         int listLen() {
-        //             List list = new List();
-        //             list.add(3);
-        //             list.add(4);
-        //             int len = list.length();
-        //             return len;
-        //         }
-        //     `)
-        //     const interpreter = new Interpreter();
-        //     let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
-        //     assert.equal(res.result.evaluation, 2);
-        // })
 
         it('int list include', () => {
             const extList = `

@@ -4,8 +4,8 @@ import {
     assertCompileError,
     compilationError,
     compileAssert,
-    compileRunAssert,
-    notCompileAssert,
+    assertCompileRun,
+    assertNotCompile,
     runtimeError,
     script
 } from "./utils";
@@ -358,7 +358,7 @@ describe('Matte Interpreter Test Script', () => {
         });
 
         it('array references', () => {
-            const code = compileRunAssert( `
+            const code = assertCompileRun( `
                 int[] values = null;
                 values = new int[3];
                 int[] ref = values;
@@ -415,7 +415,7 @@ describe('Matte Interpreter Test Script', () => {
         it('no tracing script', () => {
             const interpreter = new Interpreter();
             interpreter.traceOn = false
-            const res = compileRunAssert( `
+            const res = assertCompileRun( `
                     int x = 10;
                     x += 10;
                     x += 20;
@@ -426,7 +426,7 @@ describe('Matte Interpreter Test Script', () => {
         it('no tracing function', () => {
             const interpreter = new Interpreter();
             interpreter.traceOn = false
-            const res = compileRunAssert(  `
+            const res = assertCompileRun(  `
                 int classify(int n) {
                     int x = n + 1;
                     return x;

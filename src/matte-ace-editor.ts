@@ -2,15 +2,16 @@ import {flatTrace, last} from "./utils";
 import {JavaCompiler} from "./antlr2ast";
 import {variableMaterialization} from "./expSimplification";
 import {
-    ExtensionProcedure,
-    ExtensionType,
     Interpreter,
     InterpreterResult,
     RuntimeError,
     TraceEntry
 } from "./Interpreter";
 import type {Ace} from "ace-builds";
-import {CompilationResult, Compiler, Expression, Program, StaticError, Type} from "./ast";
+import {
+    CompilationResult, Compiler, Expression,
+    ExtensionProcedure, ExtensionType, Program, StaticError, Type
+} from "./ast";
 import MatteRange from "./Range";
 import {SettingProperty, Settings} from "./settings";
 import styleCss from "./matte-ace-editor.css";
@@ -79,6 +80,7 @@ export default class MatteAceEditor {
     private compiler: Compiler = new JavaCompiler();
     readonly: boolean = false;
     norun: boolean = false;
+    highlightedRange?: number = undefined
 
     enable(key: string): void {
         this.settings.enable(key);
@@ -184,19 +186,12 @@ export default class MatteAceEditor {
             this.clearPopups();
             this.clearErrorMarkers();
             this.editor.session.clearAnnotations();
-           // if (result.callError) {
-
-            //}
-       //     else if (result.compilationErrors.length != 0)
-       //         result.compilationErrors.forEach(e => this.markCompilationError(e))
-           // else {
-                if (result.trace)
-                    this.trace = flatTrace(result.trace).filter(e => e.range && e.range.end <= this.editor.getValue().length)
-                if (result.runtimeError)
-                    this.markRuntimeError(result.runtimeError);
-                else if (this.compilation?.program?.block && result.trace?.children?.length)
-                    this.createScopePopups(last(result.trace.children).stack.variables);
-            //}
+            if (result.trace)
+                this.trace = flatTrace(result.trace).filter(e => e.range && e.range.end <= this.editor.getValue().length)
+            if (result.runtimeError)
+                this.markRuntimeError(result.runtimeError);
+            else if (this.compilation?.program?.block && result.trace?.children?.length)
+                this.createScopePopups(last(result.trace.children).stack.variables);
         });
 
         if (!norun)
@@ -250,12 +245,8 @@ export default class MatteAceEditor {
         let compilationError = this.compilation?.errors?.find(err =>
             err?.range && index >= err.range.start && index <= err.range.end)
 
-       // if (!compilationError)
-       //     compilationError = this.result?.compilationErrors.find(err =>
-       //         err?.range && index >= err.range.start && index <= err.range.end)
-
         if (compilationError) {
-            compilationError =  this.errorMessageHandler.transform(compilationError)
+            compilationError = this.errorMessageHandler.transform(compilationError)
             let message = compilationError.message;
             if (compilationError.detail) {
                 if (this.settings.compilationhints && compilationError.detail.related) {
@@ -427,7 +418,7 @@ export default class MatteAceEditor {
     updateCallBar(result: InterpreterResult): void {
         this.clearSecondaryMarkers();
         this.clearCallErrorMark();
-        this.resultLabel.style.visibility =  result.result?.evaluation !== undefined ? "visible" : "hidden";
+        this.resultLabel.style.visibility = result.result?.evaluation !== undefined ? "visible" : "hidden";
         // if (!result.callError)
         //     this.clearCallErrorMark();
         //
@@ -440,7 +431,7 @@ export default class MatteAceEditor {
         //     result.callError.detail?.related?.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
         // }
         // else
-            if (this.compilation?.errors?.length == 0 && !result.runtimeError) {
+        if (this.compilation?.errors?.length == 0 && !result.runtimeError) {
             this.resultLabel.innerHTML = '';
             if (result.result?.evaluation !== undefined)
                 this.resultLabel.innerHTML = ' = ' + this.prettyPrint(result.result.evaluation, result.type, true);
@@ -561,7 +552,7 @@ export default class MatteAceEditor {
 
         this.afterRunListeners.push(result => {
             this.debugBtn.style.visibility = result.trace ? "visible" : "hidden" //&& this.compilation?.errors?.length == 0 ? "visible" : "hidden";
-            if(result.trace)
+            if (result.trace)
                 this.setDebugMode(false);
         })
     }
@@ -623,7 +614,7 @@ export default class MatteAceEditor {
         return this.editor.getValue() + (this.include == null ? "" : "\n\n" + this.include);
     }
 
-    createCompiler() : Compiler {
+    createCompiler(): Compiler {
         const compiler = new JavaCompiler()
         this.extensionProcedures.forEach(e => compiler.addExtensionProcedure(e))
         return compiler
@@ -661,21 +652,14 @@ export default class MatteAceEditor {
                 this.runParser(this.callBox?.value ?? "");
         }
 
-        if(this.compilation)
+        if (this.compilation)
             this.compilationListeners.forEach(listener => listener(this.compilation!));
     }
 
     createInterpreter(): Interpreter {
         const interpreter = new Interpreter(this.settings.maxLoopIterations, this.settings.maxCallStack);
-        if(!this.settings[SettingProperty.Tracing])
+        if (!this.settings[SettingProperty.Tracing])
             interpreter.traceOn = false
-
-        // this.extensionProcedures.forEach((extension) => {
-        //     interpreter.addExtensionProcedure(extension);
-        // });
-        this.extensionTypes.forEach((type) => {
-            interpreter.addExtensionType(type.name, type.constProcedure, ...type.operations);
-        });
         return interpreter;
     }
 
@@ -683,17 +667,17 @@ export default class MatteAceEditor {
     runParser(call: string): void {
         this.clearPopups();
         this.beforeRunListeners.forEach(l => l());
-        if(this.compilation?.program) {
+        if (this.compilation?.program) {
             const callExp = this.compiler.compileCall(this.compilation?.program, call);
-            if(callExp instanceof StaticError) {
+            if (callExp instanceof StaticError) {
                 let msg = callExp.message;
-                if(callExp.detail?.hint)
+                if (callExp.detail?.hint)
                     msg += "<br>" + callExp.detail.detail?.hint
+                this.resultLabel.style.visibility = "visible";
                 this.resultLabel.innerHTML = "<span style='color: #a19f9f; font-style: italic'>" + msg + "</span>";
                 this.markCallError(callExp);
                 callExp.detail?.related?.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
-            }
-            else {
+            } else {
                 const result = this.createInterpreter().runProgram(this.compilation?.program, callExp)
                 this.result = result;
                 this.afterRunListeners.forEach(l => l(result));
@@ -704,7 +688,7 @@ export default class MatteAceEditor {
     runParserStandalone(call: string): InterpreterResult | undefined {
         let src = this.getCodeToCompile()
         let compilation = this.compiler.compile(this.getCodeToCompile());
-        if(compilation.program)
+        if (compilation.program)
             return new Interpreter().runProgram(compilation.program)
         //return this.createInterpreter().parseAndRun(src, call === "" ? undefined : call);
     }
@@ -826,15 +810,13 @@ export default class MatteAceEditor {
     }
 
     markSecondaryHighlights(r: MatteRange): void {
-        if(this.settings[SettingProperty.SecondaryMarks])
+        if (this.settings[SettingProperty.SecondaryMarks])
             this.secondaryMarkers.push(this.editor.session.addMarker(
                 this.range2Ace(r),
                 "secondary-mark",
                 "text"
             ))
     }
-
-    highlightedRange?: number = undefined
 
     highlightRange(range: MatteRange) {
         this.highlightedRange = this.editor.session.addMarker(
@@ -967,34 +949,4 @@ export default class MatteAceEditor {
         else
             return value.toString();
     }
-
-
-    // enable(key: string): void {
-    //     // @ts-ignore
-    //     this.settings[key] = true;
-    //     const checkbox = document.getElementById(this.containerGenId + "-" + key) as HTMLInputElement | null; // TODO Bug: This will not work if the checkbox is not in the DOM yet. Consider storing a reference to the checkbox when creating it.
-    //     if (checkbox)
-    //         checkbox.checked = true;
-    //
-    //     // @ts-ignore
-    //     const action = settingsConf[key]?.action
-    //     if(action)
-    //         action.call(null, this, true)
-    // }
-    //
-    // disable(key: string): void {
-    //     // @ts-ignore
-    //     if(this.settings[key] === undefined)
-    //         console.error(`Setting '${key}' does not exist in MatteAceEditor settings.`);
-    //     // @ts-ignore
-    //     this.settings[key] = false;
-    //     const checkbox = document.getElementById(this.containerGenId + "-" + key) as HTMLInputElement | null; // TODO Bug: This will not work if the checkbox is not in the DOM yet. Consider storing a reference to the checkbox when creating it.
-    //     if (checkbox)
-    //         checkbox.checked = false;
-    //
-    //     // @ts-ignore
-    //     const action = settingsConf[key]?.action
-    //     if(action)
-    //         action.call(null, this, false)
-    // }
 }

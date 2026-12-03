@@ -27,11 +27,11 @@ import {
     WhileStatement, Assignment
 } from "../ast";
 import Range from "../Range";
-import {compile} from "./utils";
+import {compileAssert} from "./utils";
 
 describe("ASTVisitor", () => {
     it("sets parent links while translating source into an AST", () => {
-        const program = compile("int sum(int value) { return value + 1; }");
+        const program = compileAssert("int sum(int value) { return value + 1; }");
         const procedure = program.procedures[0];
         const parameter = procedure.parameters[0];
         const body = procedure.body!;
@@ -59,7 +59,7 @@ describe("ASTVisitor", () => {
     // });
 
     it("visits while and if statements in a function parsed from source", () => {
-        const program = compile(`
+        const program = compileAssert(`
             int count(int n) {
                 int i = 0;
                 while (i < n) {

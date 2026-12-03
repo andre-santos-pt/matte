@@ -23,8 +23,7 @@ export function sysout_matte(editor: MatteAceEditor) {
         consoleText.push(argsText + "<br>");
         return {
             evaluation: undefined,
-            materialization: `println(${argsText})`,
-            extension: "sysout"
+            materialization: `println(${argsText})`
         };
     }));
 
@@ -33,8 +32,7 @@ export function sysout_matte(editor: MatteAceEditor) {
         consoleText.push(argsText);
         return {
             evaluation: undefined,
-            materialization: `print(${argsText})`,
-            extension: "sysout"
+            materialization: `print(${argsText})`
         };
     }));
 
@@ -48,7 +46,7 @@ export function sysout_matte(editor: MatteAceEditor) {
     editor.stepListeners.push((trace, index) => {
         let c = 0;
         for (let i = 0; i < index; i++)
-            if (trace[i].extension === "sysout")
+            if (trace[i].extension === "println" || trace[i].extension === "print")
                 c++;
         consoleDiv.innerHTML = consoleText.slice(0, c).join("");
     });

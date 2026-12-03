@@ -2,8 +2,8 @@ import {
     cases,
     compilationError,
     compileAssert,
-    compileRunAssert,
-    runtimeError
+    assertCompileRun,
+    runtimeError, assertCompileCallError
 } from "./utils";
 import {StaticErrorType} from "../ast";
 import {Interpreter, RuntimeErrorType} from "../Interpreter";
@@ -173,21 +173,33 @@ describe('Matte Interpreter Test Procedure', () => {
                 ["t(1)", 50]
             )
         })
-
-        it('tmp strange', () => {
-            let program = compileRunAssert(`
-                int listLen() {
-                    //List list = new List();
-                    //list.add(3);
-                    //list.add(4);
-                    //int len = list.length();
-                    return 0;
-                }
-            `, "listLen()");
-            console.log(program.result)
-        })
     })
 
+
+    describe('Call errors', () => {
+        it('function not found', () => {
+            assertCompileCallError(`
+                int f(int n) {
+                    return n + 1;
+                }
+            `, "g()", StaticErrorType.MethodNotFound);
+        })
+        it('n arg mismatch', () => {
+            assertCompileCallError(`
+                int f(int n) {
+                    return n + 1;
+                }
+            `, "f()", StaticErrorType.NumberArgumentsMismatch);
+        })
+
+        it('arg type mismatch', () => {
+            assertCompileCallError(`
+                int f(int n) {
+                    return n + 1;
+                }
+            `, "f(true)", StaticErrorType.ArgumentTypesMismatch);
+        })
+    })
 
     describe('Recursive', () => {
         it('fact', () => {

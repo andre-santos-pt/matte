@@ -64,7 +64,15 @@ export function assertCompileCall(program: Program, call: string): Expression {
     assert(callExp instanceof Expression)
     return callExp as Expression
 }
-export function compileRunAssert(code: string, call?: string, interpreter: Interpreter = new Interpreter()) {
+
+export function assertCompileCallError(code: string, call: string, expectedError: StaticErrorType) {
+    const program = compileAssert(code)
+    const callExp = new JavaCompiler().compileCall(program, call)
+    assert(callExp instanceof StaticError)
+    assert.equal(callExp.type, expectedError)
+}
+
+export function assertCompileRun(code: string, call?: string, interpreter: Interpreter = new Interpreter()) {
     const program = compileAssert(code)
     const callExp = call ? assertCompileCall(program, call) : undefined
     const res = interpreter.runProgram(program, callExp)
@@ -72,7 +80,7 @@ export function compileRunAssert(code: string, call?: string, interpreter: Inter
     return res
 }
 
-export function notCompileAssert(code: string): StaticError[] {
+export function assertNotCompile(code: string): StaticError[] {
     const compilation = new JavaCompiler().compile(code)
     assert(compilation.errors.length != 0)
     return compilation.errors
@@ -82,11 +90,6 @@ export function assertCompileError(code: string, errorType: StaticErrorType) {
     const compilation = new JavaCompiler().compile(code)
     assert(compilation.errors.some(e => e.type === errorType))
 }
-
-
-// export function compile(src: string) {
-//     return new JavaCompiler().compile(src).program!
-// }
 
 
 export function script(code: string, cases: Map<string, any>): Program | undefined {

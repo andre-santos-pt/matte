@@ -196,14 +196,6 @@ export class Interpreter {
                 throw {
                     message: "no method call"
                 }
-            if (this.traceOn) {
-                this.trace = {
-                    stack: {variables: new Map()},
-                    children: []
-                }
-                this.traceStack.push(this.trace)
-            }
-            //     const call = main ? new CallExpression(new Range(0, "main()".length, 1, 1, "main()"), main, [], false) : undefined
             return this.tryRun(() => ({
                 runtimeError: undefined,
                 result: this.evaluate(call as Expression),
@@ -431,9 +423,6 @@ export class Interpreter {
         } else if (s instanceof CallStatement) {
             if (s.expression instanceof CallExpression)
                 this.invocation(s.expression)
-            // else {
-            //     this.handleUnboundCall(s.expression as UnboundCallExpression);
-            // }
         } else if (s instanceof ReturnStatement) {
             if (s.expression) {
                 if (!s.expression.isSimple())
@@ -615,11 +604,7 @@ export class Interpreter {
             }
         } else if (e instanceof CallExpression) {
             return this.invocation(e as CallExpression, isReturn)
-
         }
-        // else if (e instanceof UnboundCallExpression) {
-        //     return this.handleUnboundCall(e)
-        // }
         else if (e instanceof NewObjectExpression) {
             if (!(e.type instanceof TypeDeclaration))
                 throw new Error("Cannot instantiate a non-object type")
@@ -815,15 +800,15 @@ export class Interpreter {
         else
             mat = p.name + "(" + argValues.map(a => a?.materialization).join() + ")"
 
-        //this.addTrace(call, true, isReturn, undefined, mat)
-
         if(p.foreignCode) {
+            this.addTrace(call, true, isReturn, undefined, mat, undefined, p.name)
             const foreignArgs = p.instance ? [thisVal, ...argValues] : argValues
             const foreignEval = p.foreignCode(foreignArgs)
             this.addCallTraceEnd(call, undefined, undefined)
             return foreignEval
         }
         else {
+            this.addTrace(call, true, isReturn, undefined, mat)
             this.scope.push({
                 variables
             })
