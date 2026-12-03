@@ -2,6 +2,7 @@ import {CommonTokenStream, ErrorListener, Recognizer, Token} from "antlr4";
 import {StaticError, StaticErrorType} from "./ast";
 import Range from "./Range";
 import JavaGrammarParser from "./generated/JavaGrammarParser";
+import {mark} from "./antlr2ast";
 
 export class MatteErrorListener extends ErrorListener<any> {
     input: string
@@ -68,18 +69,32 @@ export class MatteErrorListener extends ErrorListener<any> {
                 }
             });
         }
-        else if(msg.startsWith("extraneous ")) {
-            this.errors.push({
-                type: StaticErrorType.ExtraneousInput,
-                message: "Extraneous input",
-                range: new Range(
-                    token.start,
-                    token.stop + 1,
-                    token.line,
-                    token.column,
-                    token.text
-                )
-            });
+        else if(msg.startsWith("extraneous input '")) {
+            if(msg.substring("extraneous input '".length).startsWith("<EOF>")) {
+                this.errors.push({
+                    type: StaticErrorType.ExtraneousInput,
+                    message: "Unexpected end of file",
+                    range: new Range(
+                        token.start - 1,
+                        token.start,
+                        token.line,
+                        token.column,
+                        token.text
+                    )
+                });
+            }
+            else
+                this.errors.push({
+                    type: StaticErrorType.ExtraneousInput,
+                    message: "Extraneous input",
+                    range: new Range(
+                        token.start,
+                        token.stop + 1,
+                        token.line,
+                        token.column,
+                        token.text
+                    )
+                });
         }
         else if (token) {
             this.errors.push({
@@ -155,20 +170,21 @@ export function checkTokenMisconceptions(tokens: CommonTokenStream): StaticError
         const pairedType = miscTypes[token.type];
         if (pairedType !== undefined) {
             const similar = JavaGrammarParser.literalNames[pairedType]?.substring(1, JavaGrammarParser.literalNames[pairedType].length - 1)
-            errors.push({
-                message: `Do you mean ${similar}?`,
-                range: new Range(
-                    token.start,
-                    token.stop + 1,
-                    token.line,
-                    token.column,
-                    token.text
-                ),
-                type: StaticErrorType.TokenMisconception,
-                detail: {
-                    similar
-                }
-            })
+            if(similar)
+                errors.push({
+                    message: `Do you mean ${mark(similar)}?`,
+                    range: new Range(
+                        token.start,
+                        token.stop + 1,
+                        token.line,
+                        token.column,
+                        token.text
+                    ),
+                    type: StaticErrorType.TokenMisconception,
+                    detail: {
+                        similar
+                    }
+                })
         }
     }
     return errors

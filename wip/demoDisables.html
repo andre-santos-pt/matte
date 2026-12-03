@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/html">
+<head>
+<title>MatteJ examples</title>
+</head>
+<body>
+<script src="../dist/matte-web-ace.js" defer></script>
+
+<script>
+    function disable_parsing_hints_matte(editor) {
+        editor.compiler.checkTokenMisconceptions = false;
+        //editor.compiler.checkBracketMatching = false;
+    }
+
+    function disable_bracket_matching_matte(editor) {
+        editor.compiler.checkBracketMatching = false;
+    }
+</script>
+<h1>Disable token misconceptions</h1>
+
+<matte-ace>
+    int i = 0;
+    while(i =! 10) {
+    i = i + 1;
+    }
+</matte-ace>
+
+<matte-ace disable_parsing_hints>
+    int i = 0;
+    while(i =! 10) {
+        i = i + 1;
+    }
+</matte-ace>
+
+
+<h1>Disable token misconceptions</h1>
+
+
+<matte-ace>
+    int i = 0;
+    while(i != 10) {
+    i = i + 1;
+
+</matte-ace>
+
+<matte-ace disable_bracket_matching>
+    int i = 0;
+    while(i != 10) {
+        i = i + 1;
+</matte-ace>
+
+</body>
+</html>

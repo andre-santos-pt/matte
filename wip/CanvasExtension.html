@@ -9,7 +9,7 @@
 <h1>Canvas</h1>
 Example extension that introduces the <code>dot(x, y)</code> procedure to draw a black point on a canvas.
 <matte-ace call="" dotcanvas canvasWidth="300" canvasHeight="200">
-int n = 99;
+int n = 10;
 for( int i = 0; i != n; i++)
     for(int j = 0; j != n; j++)
         dot(i, j);
@@ -36,16 +36,18 @@ for( int i = 0; i != n; i++)
             data[index + 3] = 255;   // Alpha
         }
 
-        editor.addExtensionProcedure(
+        editor.compiler.addExtensionProcedure(
             new Matte.ExtensionProcedure(
+                "dot",
+                [Matte.PrimitiveType.INT, Matte.PrimitiveType.INT],
+                Matte.PrimitiveType.VOID,
                 args => {
-                    pixelChanges.push({x:args[0], y:args[1]})
+                    pixelChanges.push({x:args[0].evaluation, y:args[1].evaluation})
                     return {
                         evaluation: undefined,
-                        materialization: undefined,
-                        extension: "dot"
+                        materialization: undefined
                     }
-                }, Matte.PrimitiveType.VOID, "dot")
+                })
         );
 
         editor.beforeRunListeners.push(() => {
@@ -53,7 +55,7 @@ for( int i = 0; i != n; i++)
         });
         editor.afterRunListeners.push(() => {
             imageData = ctx.createImageData(canvas.width, canvas.height);
-            pixelChanges.forEach(p => setBlack(p.x.evaluation, p.y.evaluation));
+            pixelChanges.forEach(p => setBlack(p.x, p.y));
             ctx.putImageData(imageData, 0, 0);
         });
         editor.stepListeners.push((trace, index) => {

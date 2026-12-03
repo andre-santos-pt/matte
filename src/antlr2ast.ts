@@ -124,6 +124,14 @@ export class JavaCompiler implements Compiler {
     private baseProgram: Program = new Program();
     private includes: string[] = [];
 
+    checkTokenMisconceptions: boolean;
+    checkBracketMatching: boolean;
+
+    constructor(checkTokenMisconceptions: boolean = true, checkBracketMatching: boolean = true) {
+        this.checkTokenMisconceptions = checkTokenMisconceptions;
+        this.checkBracketMatching = checkBracketMatching;
+    }
+
     include(src: string): void {
         this.includes.push(src);
         const compile = this.compile(this.includes.join("\n"))
@@ -136,7 +144,7 @@ export class JavaCompiler implements Compiler {
 
     compile(source: string): CompilationResult {
         try {
-            return buildAST(source, this.baseProgram)
+            return buildAST(source, this.baseProgram, this.checkTokenMisconceptions, this.checkBracketMatching)
         } catch (e: any) {
             console.log(e.stack)
             throw e
@@ -206,19 +214,22 @@ function getTokenStreamAndParser(input: string): [CommonTokenStream, MatteErrorL
 }
 
 
-function buildAST(source: string, baseProgram?: Program): CompilationResult {
+function buildAST(source: string, baseProgram?: Program, tokenMisconceptions: boolean = true, bracketMatching: boolean = true): CompilationResult {
     const [tokens, errorListener, parser] = getTokenStreamAndParser(source)
-    const bracketErrors = checkBracketMatching(tokens)
-    if (bracketErrors.length != 0)
-        return {
-            errors: bracketErrors
-        }
-
-    const miscErrors = checkTokenMisconceptions(tokens)
-    if (miscErrors.length != 0)
-        return {
-            errors: miscErrors
-        }
+    if(bracketMatching) {
+        const bracketErrors = checkBracketMatching(tokens)
+        if (bracketErrors.length != 0)
+            return {
+                errors: bracketErrors
+            }
+    }
+    if(tokenMisconceptions) {
+        const miscErrors = checkTokenMisconceptions(tokens)
+        if (miscErrors.length != 0)
+            return {
+                errors: miscErrors
+            }
+    }
 
     let unit = parser.unit()
     if (errorListener.errors.length != 0)

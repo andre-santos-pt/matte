@@ -64,8 +64,6 @@ export default class MatteAceEditor {
     repositionPopups: () => void;
     private extensionSideLayout?: HTMLDivElement;
     private extensionEditorPane?: HTMLDivElement;
-    extensionProcedures: ExtensionProcedure[] = [];
-    extensionTypes: ExtensionType[] = [];
     preprocessors: ((p: Program) => void)[] = [];
     beforeRunListeners: Array<() => void> = [];
     afterRunListeners: Array<(result: InterpreterResult) => void> = [];
@@ -77,7 +75,7 @@ export default class MatteAceEditor {
     private _resizeTimeout: number | null = null;
     private callError?: StaticError;
     errorMessageHandler = new NullErrorMessageHandler();
-    private compiler: Compiler = new JavaCompiler();
+    compiler: Compiler = new JavaCompiler();
     readonly: boolean = false;
     norun: boolean = false;
     highlightedRange?: number = undefined
@@ -220,22 +218,13 @@ export default class MatteAceEditor {
     }
 
     runPreprocessors() {
-        const compiler = new JavaCompiler()
         this.preprocessors.forEach((pp: (p: Program) => void) => {
-            const compilation = compiler.compile(this.getCodeToCompile());
+            const compilation = this.compiler.compile(this.getCodeToCompile());
             if (compilation.program instanceof Program) {
                 pp(compilation.program);
-                this.editor.setValue(compiler.toSourceCode(compilation.program))
+                this.editor.setValue(this.compiler.toSourceCode(compilation.program))
             }
         })
-    }
-
-    addExtensionProcedure(ext: ExtensionProcedure) {
-        this.extensionProcedures.push(ext);
-    }
-
-    addExtensionType(type: ExtensionType) {
-        this.extensionTypes.push(type);
     }
 
     updatePopupsAtCursor(): void {
@@ -602,12 +591,6 @@ export default class MatteAceEditor {
         return this.editor.getValue() + (this.include == null ? "" : "\n\n" + this.include);
     }
 
-    createCompiler(): Compiler {
-        const compiler = new JavaCompiler()
-        this.extensionProcedures.forEach(e => compiler.addExtensionProcedure(e))
-        return compiler
-    }
-
     checkCompilation(): void {
         if (!this.settings.autocompile)
             return;
@@ -616,7 +599,7 @@ export default class MatteAceEditor {
         if (code === this.lastCompilationSource)
             return;
 
-        this.compilation = this.createCompiler().compile(code);
+        this.compilation = this.compiler.compile(code);
         this.lastCompilationSource = code;
 
         this.clearErrorMarkers();
@@ -762,14 +745,18 @@ export default class MatteAceEditor {
     }
 
     range2Ace(range: MatteRange): Ace.Range {
-        const startPos = this.editor.session.doc.indexToPosition(range.start);
-        const endPos = this.editor.session.doc.indexToPosition(range.end);
+        let startPos = this.editor.session.doc.indexToPosition(range.start);
+        let endPos = this.editor.session.doc.indexToPosition(range.end);
         const AceRange = ace.require("ace/range").Range as new (
             startRow: number,
             startColumn: number,
             endRow: number,
             endColumn: number
         ) => Ace.Range;
+
+        // TODO tmp
+        //startPos.column -= 1; // Ace range is exclusive, MatteRange is inclusive
+
         return new AceRange(startPos.row, startPos.column, endPos.row, endPos.column);
     }
 
