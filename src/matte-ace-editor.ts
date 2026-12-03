@@ -419,18 +419,6 @@ export default class MatteAceEditor {
         this.clearSecondaryMarkers();
         this.clearCallErrorMark();
         this.resultLabel.style.visibility = result.result?.evaluation !== undefined ? "visible" : "hidden";
-        // if (!result.callError)
-        //     this.clearCallErrorMark();
-        //
-        // if (result.callError) {
-        //     let msg = result.callError.message;
-        //     if(result.callError.detail?.hint)
-        //         msg += "<br>" + result.callError.detail?.hint
-        //     this.resultLabel.innerHTML = "<span style='color: #a19f9f; font-style: italic'>" + msg + "</span>";
-        //     this.markCallError(result.callError);
-        //     result.callError.detail?.related?.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
-        // }
-        // else
         if (this.compilation?.errors?.length == 0 && !result.runtimeError) {
             this.resultLabel.innerHTML = '';
             if (result.result?.evaluation !== undefined)
@@ -668,7 +656,7 @@ export default class MatteAceEditor {
         this.clearPopups();
         this.beforeRunListeners.forEach(l => l());
         if (this.compilation?.program) {
-            const callExp = this.compiler.compileCall(this.compilation?.program, call);
+            const callExp = call == "" ? undefined : this.compiler.compileCall(this.compilation?.program, call);
             if (callExp instanceof StaticError) {
                 let msg = callExp.message;
                 if (callExp.detail?.hint)
@@ -686,11 +674,12 @@ export default class MatteAceEditor {
     }
 
     runParserStandalone(call: string): InterpreterResult | undefined {
-        let src = this.getCodeToCompile()
         let compilation = this.compiler.compile(this.getCodeToCompile());
-        if (compilation.program)
-            return new Interpreter().runProgram(compilation.program)
-        //return this.createInterpreter().parseAndRun(src, call === "" ? undefined : call);
+        if (compilation.program) {
+            const callExp = this.compiler.compileCall(compilation.program, call);
+            if(callExp instanceof Expression)
+                return new Interpreter().runProgram(compilation.program, callExp)
+        }
     }
 
     step(index: number, cumulative = false): void {

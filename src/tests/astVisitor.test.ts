@@ -28,6 +28,7 @@ import {
 } from "../ast";
 import Range from "../Range";
 import {compileAssert} from "./utils";
+import {JavaCompiler} from "../antlr2ast";
 
 describe("ASTVisitor", () => {
     it("sets parent links while translating source into an AST", () => {
@@ -48,15 +49,16 @@ describe("ASTVisitor", () => {
         expect(expression.right.parent).toBe(expression);
     });
 
-    // it("sets parent links for calls translated separately from the program", () => {
-    //     const [program, call] = buildASTandCall("int sum(int value) { return value; }", "sum(1)");
-    //
-    //     expect(program.procedures[0].parent).toBe(program);
-    //     expect(call.parent).toBeUndefined();
-    //     if (!(call instanceof CallExpression))
-    //         throw new Error("Expected a call expression");
-    //     expect(call.args[0].parent).toBe(call);
-    // });
+    it("sets parent links for calls translated separately from the program", () => {
+        const program = compileAssert("int sum(int value) { return value; }");
+        const call = new JavaCompiler().compileCall(program, "sum(1)") as CallExpression;
+
+        expect(program.procedures[0].parent).toBe(program);
+        expect(call.parent).toBeUndefined();
+        if (!(call instanceof CallExpression))
+            throw new Error("Expected a call expression");
+        expect(call.args[0].parent).toBe(call);
+    });
 
     it("visits while and if statements in a function parsed from source", () => {
         const program = compileAssert(`

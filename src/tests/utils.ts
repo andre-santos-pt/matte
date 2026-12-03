@@ -31,10 +31,9 @@ export function runtimeError(code: string, expected: RuntimeErrorType, call?: st
     const program = compileAssert(code)
     const callExp = call ? new JavaCompiler().compileCall(program, call) as CallExpression : undefined;
     const result = interpreter.runProgram(program, callExp)
-    if(!result.trace)
-        assert.fail(`No trace`)
-
-    assert.equal(lastTrace(result.trace).error?.type, expected);
+    assert.equal(result.runtimeError?.type, expected);
+    if(result.trace)
+        assert.equal(lastTrace(result.trace).error?.type, expected);
 }
 
 export function cases(code: string, ...tests: [string, any][]) {

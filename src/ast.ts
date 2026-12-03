@@ -52,6 +52,7 @@ export interface Compiler {
     compileCall(program: Program, call: string): Expression | StaticError
     toSourceCode(program: Program) : string
     addExtensionProcedure(ext: ExtensionProcedure): void
+    addExtensionType(ext: ExtensionType): void
 }
 
 export class ExtensionProcedure {

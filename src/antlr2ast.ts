@@ -103,10 +103,21 @@ import {
 } from "./ast";
 import Range from "./Range";
 import JavaGrammarVisitor from "./generated/JavaGrammarVisitor";
-import {CharStreams, CommonTokenStream, Interval, ParserRuleContext, TerminalNode, Token} from "antlr4";
+import {
+    CharStreams,
+    CommonTokenStream,
+    Interval,
+    ParserRuleContext,
+    TerminalNode,
+    Token
+} from "antlr4";
 import {last} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
-import {checkBracketMatching, checkTokenMisconceptions, MatteErrorListener} from "./MatteErrorListener";
+import {
+    checkBracketMatching,
+    checkTokenMisconceptions,
+    MatteErrorListener
+} from "./MatteErrorListener";
 
 export class JavaCompiler implements Compiler {
 
@@ -135,14 +146,12 @@ export class JavaCompiler implements Compiler {
     compileCall(program: Program, call: string): Expression | StaticError {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
         let callCtx = parser.expLiteral() as ExpLiteralContext
-        const visitor = new TreeVisitor(tokens)
-
         try {
             const callExp = handleExpLiteral(program, callCtx)
             if (callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
                 return callExp
             else
-                return  new StaticError(
+                return new StaticError(
                     new Range(0, call.length, 1, 1, call),
                     StaticErrorType.Unsupported,
                     "Not a valid call or object creation"
@@ -178,7 +187,6 @@ export class JavaCompiler implements Compiler {
     addExtensionType(ext: ExtensionType) {
         const typeDec = new TypeDeclaration(ext.name, undefined, false, [])
         this.baseProgram.typeDeclarations.push(typeDec)
-
         this.baseProgram.procedures.push(this.createProcedureFromExtension(ext.constProcedure, typeDec))
         ext.operations.forEach(op => this.baseProgram.procedures.push(this.createProcedureFromExtension(op, typeDec)))
     }
@@ -1080,7 +1088,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 type: StaticErrorType.Unsupported,
                 range: this.rangeContext(expCtx)
             })
-            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args,true)
+            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
         }
 
         if (!proc) {
@@ -1130,18 +1138,13 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     private handleCall(ctx: CallContext) {
         const proc = this.program.procedures.find(p => p.name == ctx._id.text)
         let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
-        if (proc) {
-            if (proc.instance)
-                args.unshift(new Variable(this.rangeContext(ctx), new Declaration(undefined, "this", undefined, true, proc.parameters[0].type, undefined)))
-            this.checkArgs(ctx.expList()?.exp_list() ?? [ctx], args, proc)
-            return new CallExpression(
-                this.rangeContext(ctx),
-                proc,
-                this.rangeToken(ctx._id),
-                args,
-                false
-            )
-        } else {
+        if (!proc) {
+            this.errors.push({
+                message: "No method named '" + ctx._id.text + "' found",
+                type: StaticErrorType.MethodNotFound,
+                range: this.rangeToken(ctx._id),
+                detail: "AST-call"
+            })
             return new CallExpression(
                 this.rangeContext(ctx),
                 proc,
@@ -1150,14 +1153,18 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 false
             )
         }
-        // else
-        //     return new UnboundCallExpression(
-        //         this.rangeContext(ctx),
-        //         ctx._id.text,
-        //         false,
-        //         ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
-        //     )
+        if (proc.instance)
+            args.unshift(new Variable(this.rangeContext(ctx), new Declaration(undefined, "this", undefined, true, proc.parameters[0].type, undefined)))
+        this.checkArgs(ctx.expList()?.exp_list() ?? [ctx], args, proc)
+        return new CallExpression(
+            this.rangeContext(ctx),
+            proc,
+            this.rangeToken(ctx._id),
+            args,
+            false
+        )
     }
+
 
     // TODO to AST?
     private checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure, parameterOffset = 0) {
@@ -1275,8 +1282,6 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
                 }
             }
         }
-
-
     } else if (ctx instanceof InstanceCallLiteralContext) {
         const proc = program.procedures.find(p => p.name == ctx._id.text)
         if (proc) {
@@ -1396,22 +1401,22 @@ function checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure
             }
         }
 
-        for (let index = 0; index < args.length; index++) {
-            const arg = args[index];
-            const parameter = proc.parameters[index + parameterOffset];
-            if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression && arg.getChildren().length == 0)
-                arg.type = parameter.type;
+    for (let index = 0; index < args.length; index++) {
+        const arg = args[index];
+        const parameter = proc.parameters[index + parameterOffset];
+        if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression && arg.getChildren().length == 0)
+            arg.type = parameter.type;
 
-            if (!typeCompatibleWith(arg.type, parameter.type))
-                return {
-                    message: "The " + toWordOrder(index) + " parameter of method " + mark(proc.name) + " is of type " + markType(parameter.type) + " (not " + markType(arg.type) + ")",
-                    type: StaticErrorType.ArgumentTypesMismatch,
-                    range: rangeContext(ctx[index]),
-                    detail: {
-                        related: [parameter.typeRange]
-                    }
+        if (!typeCompatibleWith(arg.type, parameter.type))
+            return {
+                message: "The " + toWordOrder(index) + " parameter of method " + mark(proc.name) + " is of type " + markType(parameter.type) + " (not " + markType(arg.type) + ")",
+                type: StaticErrorType.ArgumentTypesMismatch,
+                range: rangeContext(ctx[index]),
+                detail: {
+                    related: [parameter.typeRange]
                 }
-        }
+            }
+    }
 }
 
 function getJavaCode(program: Program): string {

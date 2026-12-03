@@ -76,7 +76,8 @@ export enum RuntimeErrorType {
     NullPointer,
     StackOverflow,
     MaxIterationsReached,
-    NumberOverflow
+    NumberOverflow,
+    NoMainMethod
 }
 
 interface StackFrame {
@@ -179,7 +180,7 @@ export class Interpreter {
                     runtimeError: undefined,
                     result: undefined,
                     type: undefined,
-                    trace: this.cloneTrace(this.trace),
+                    trace: this.cloneTrace(this.trace)
                 }
             })
         } else {
@@ -193,8 +194,14 @@ export class Interpreter {
                     false
                 )
             if(!call)
-                throw {
-                    message: "no method call"
+                return {
+                    runtimeError: {
+                        type: RuntimeErrorType.NoMainMethod,
+                        message: "No main method found and no call provided"
+                    },
+                    result: undefined,
+                    type: undefined,
+                    trace: undefined
                 }
             return this.tryRun(() => ({
                 runtimeError: undefined,

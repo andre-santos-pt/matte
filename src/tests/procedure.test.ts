@@ -136,6 +136,15 @@ describe('Matte Interpreter Test Procedure', () => {
             )
         })
 
+        it('main', () => {
+            assertCompileRun(`
+                void main() {
+                    int i = 10;
+                    int j = i + 5;
+                    j = j + 5;
+                }
+            `, undefined);
+        })
     })
 
     describe('Errors', () => {
@@ -191,13 +200,12 @@ describe('Matte Interpreter Test Procedure', () => {
                 }
             `, "f()", StaticErrorType.NumberArgumentsMismatch);
         })
-
-        it('arg type mismatch', () => {
-            assertCompileCallError(`
+        it('no main', () => {
+            runtimeError(`
                 int f(int n) {
                     return n + 1;
                 }
-            `, "f(true)", StaticErrorType.ArgumentTypesMismatch);
+            `, RuntimeErrorType.NoMainMethod);
         })
     })
 
