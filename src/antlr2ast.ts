@@ -143,8 +143,13 @@ export class JavaCompiler implements Compiler {
     }
 
     compile(source: string): CompilationResult {
+        const base = new Program(
+            undefined,
+            Array.from(this.baseProgram.procedures),
+            Array.from(this.baseProgram.typeDeclarations)
+        )
         try {
-            return buildAST(source, this.baseProgram, this.checkTokenMisconceptions, this.checkBracketMatching)
+            return buildAST(source, base, this.checkTokenMisconceptions, this.checkBracketMatching)
         } catch (e: any) {
             console.log(e.stack)
             throw e

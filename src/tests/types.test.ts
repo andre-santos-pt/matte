@@ -90,6 +90,13 @@ describe('Matte Interpreter Types', () => {
             )
         });
 
+        it('type not found integer', () => {
+            compilationError(`
+        integer i = 10;
+        `, StaticErrorType.TypeNotFound
+            )
+        });
+
         it('if guard', () => {
             compilationError(`
         int i = 10;
