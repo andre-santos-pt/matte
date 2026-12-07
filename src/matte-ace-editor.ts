@@ -193,8 +193,7 @@ export default class MatteAceEditor {
             if (result?.trace)
                 this.trace = flatTrace(result.trace).filter(e => e.range && e.range.end <= this.editor.getValue().length)
             if (result?.runtimeError) {
-                this.messageLabel.style.visibility = "visible";
-                this.messageLabel.innerHTML = result.runtimeError.message;
+                this.setMessageLabel(result.runtimeError.message);
                 this.markRuntimeError(result.runtimeError);
             }
             else if (this.compilation?.program?.block && result?.trace?.children?.length)
@@ -414,7 +413,7 @@ export default class MatteAceEditor {
         this.editor.session.on('change', () => {
             this.resultLabel.textContent = '';
             this.resultLabel.style.visibility = "hidden";
-            this.messageLabel.innerHTML = ''
+            this.setMessageLabel("");
         });
         this.afterRunListeners.push(result => this.updateCallBar(result))
         this.createDebugBox();
@@ -441,10 +440,9 @@ export default class MatteAceEditor {
                         const map = new Map();
                         map.set(key, lastValue);
                         this.createScopePopups(map);
-                        this.messageLabel.innerHTML = "Argument modified"
+                        this.setMessageLabel("Argument modified")
                     }
                 }
-
             }
         }
     }
@@ -660,7 +658,7 @@ export default class MatteAceEditor {
                 let msg = callExp.message;
                 if (callExp.detail?.hint)
                     msg += ". " + callExp.detail?.hint
-                this.messageLabel.innerHTML = msg;
+                this.setMessageLabel(msg);
                 this.markCallError(callExp);
                 callExp.detail?.related?.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
                 this.afterRunListeners.forEach(l => l(undefined));
@@ -731,10 +729,19 @@ export default class MatteAceEditor {
         tip.getElement().classList.add("popup");
         if (style)
             tip.getElement().classList.add(style);
-        tip.setHtml(message.replace(/`(.*?)`/g, '<b>$1</b>'));
+        tip.setHtml(this.htmlMarks(message));
         tip.show()
         this.positionPopup(tip, offset, message, top);
         return tip;
+    }
+
+    htmlMarks(message: string): string {
+        return message.replace(/`(.*?)`/g, '<b>$1</b>');
+    }
+
+    setMessageLabel(message: string): void {
+        this.messageLabel.style.visibility = message.length == 0 ? "hidden" : "visible";
+        this.messageLabel.innerHTML = this.htmlMarks(message);
     }
 
     positionPopup(tip: AceTooltip, offset: number, message: string, top: boolean): void {
