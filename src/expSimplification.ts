@@ -14,7 +14,7 @@ const PRECEDENCE: Record<string, number> = {
 
 // 1. Lexer / Tokenizer
 function tokenize(input: string): string[] {
-    return input.match(/\d+(?:\.\d+)?|[+\-*/()]|\s+/g)?.filter(token => !/^\s+$/.test(token)) || [];
+    return input.match(/\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_]*|[+\-*/()]|\s+/g)?.filter(token => !/^\s+$/.test(token)) || [];
 }
 
 // 2. Parser
@@ -43,7 +43,7 @@ function parse(tokens: string[]): ExprNode {
             if (!prec || prec < minPrec) break;
 
             pos++; // consume operator
-            const right = parseExpression(prec + (op === "-" || op === "/" ? 1 : 0));
+            const right = parseExpression(prec + (op === "+" || op === "-" || op === "/" ? 1 : 0));
             left = { type: "Binary", op, left, right };
         }
 
@@ -89,8 +89,13 @@ export function simplifyExpression(code: string): string {
     if (tokens.join("") !== code.replace(/\s/g, "")) return code;
 
     const ast = parse(tokens);
-    const simp = format(ast);
-    return simp;
+    const increment = analyzeIncrementSequence(ast);
+    if (increment.matches && increment.incrementCount! >= 3 && increment.base) {
+        const base = format(increment.base);
+        return `${base} + 1 + ... + 1`;
+    }
+
+    return format(ast);
 }
 
 
