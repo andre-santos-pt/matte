@@ -210,7 +210,7 @@ export default class MatteAceEditor {
         this.runBtn.title = "Evaluate call";
         this.runBtn.style = "cursor: pointer; border: solid 1px; padding: 2px 10px; border-radius: 3px; font-weight: bold;";
         this.runBtn.onclick = () => {
-            this.runParser(this.callBox?.value ?? "");
+            this.run(this.callBox?.value ?? "");
         }
         this.runBar.append(this.runBtn);
 
@@ -373,7 +373,7 @@ export default class MatteAceEditor {
         callBox.addEventListener("keydown", (event) => {
             if (event.key === "Enter") {
                 event.preventDefault();
-                this.runParser(callBox.value);
+                this.run(callBox.value);
             }
         });
         this.runBar.append(callBox)
@@ -575,7 +575,6 @@ export default class MatteAceEditor {
         } else {
             this.resultLabel.style.visibility = this.result?.result?.evaluation !== undefined ? "visible" : "hidden";
             this.getAceScroller().style.backgroundColor = this.editorBackgroundColor;
-            // this.clearPopups()
             this.editor.clearSelection();
             this.setReadOnly(this.readonly);
         }
@@ -602,9 +601,6 @@ export default class MatteAceEditor {
     }
 
     checkCompilation(): void {
-        // if (!this.settings.autocompile)
-        //     return;
-
         const code = this.getCodeToCompile()
         if (code === this.lastCompilationSource)
             return;
@@ -630,7 +626,7 @@ export default class MatteAceEditor {
             this.clearPopups();
             this.clearSecondaryMarkers();
             if (this.settings.autorun)
-                this.runParser(this.callBox?.value ?? "");
+                this.run(this.callBox?.value ?? "");
         }
 
         if (this.compilation)
@@ -644,8 +640,7 @@ export default class MatteAceEditor {
         return interpreter;
     }
 
-    // TODO rename
-    runParser(call: string): void {
+    run (call: string): void {
         this.clearPopups();
         this.messageLabel.innerHTML = '';
         this.beforeRunListeners.forEach(l => l());
@@ -766,10 +761,6 @@ export default class MatteAceEditor {
             endRow: number,
             endColumn: number
         ) => Ace.Range;
-
-        // TODO tmp
-        //startPos.column -= 1; // Ace range is exclusive, MatteRange is inclusive
-
         return new AceRange(startPos.row, startPos.column, endPos.row, endPos.column);
     }
 

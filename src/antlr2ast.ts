@@ -136,7 +136,7 @@ export class JavaCompiler implements Compiler {
         this.includes.push(src);
         const compile = this.compile(this.includes.join("\n"))
         if (compile.errors.length > 0) {
-            console.log("compile errors in include code", compile.errors);
+            console.error("compile errors in include code", compile.errors);
             throw compile.errors[0];
         }
         this.baseProgram = compile.program!
@@ -151,7 +151,7 @@ export class JavaCompiler implements Compiler {
         try {
             return buildAST(source, base, this.checkTokenMisconceptions, this.checkBracketMatching)
         } catch (e: any) {
-            console.log(e.stack)
+            console.error(e.stack)
             throw e
         }
     }
@@ -159,6 +159,15 @@ export class JavaCompiler implements Compiler {
     compileCall(program: Program, call: string): Expression | StaticError {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
         let callCtx = parser.expLiteral() as ExpLiteralContext
+        if(errorListener.errors.length > 0) {
+            const err = errorListener.errors[0];
+            return new StaticError(
+                err.range ?? new Range(0, call.length, 1, 1, call),
+                err.type ?? StaticErrorType.SyntaxError,
+                err.message ?? "Syntax error",
+                err.detail
+            )
+        }
         try {
             const callExp = handleExpLiteral(program, callCtx)
             if (callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
