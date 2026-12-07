@@ -728,7 +728,7 @@ export default class MatteAceEditor {
         tip.getElement().classList.add("popup");
         if (style)
             tip.getElement().classList.add(style);
-        tip.setHtml(message.replace(/'(.*?)'/g, '<b>$1</b>'));
+        tip.setHtml(message.replace(/`(.*?)`/g, '<b>$1</b>'));
         tip.show()
         this.positionPopup(tip, offset, message, top);
         return tip;

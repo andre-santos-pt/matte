@@ -8,10 +8,10 @@ export class StaticError {
     message: string;
     detail?: any;
 
-    constructor( range: Range,
-    type: StaticErrorType,
-    message: string,
-    detail?: any) {
+    constructor(range: Range,
+                type: StaticErrorType,
+                message: string,
+                detail?: any) {
         this.range = range;
         this.type = type;
         this.message = message;
@@ -48,10 +48,15 @@ export interface CompilationResult {
 
 export interface Compiler {
     include(src: string): void
+
     compile(src: string): CompilationResult
+
     compileCall(program: Program, call: string): Expression | StaticError
-    toSourceCode(program: Program) : string
+
+    toSourceCode(program: Program): string
+
     addExtensionProcedure(ext: ExtensionProcedure): void
+
     addExtensionType(ext: ExtensionType): void
 }
 
@@ -60,14 +65,16 @@ export class ExtensionProcedure {
     paramTypes: Type[];
     returnType: Type;
     func: (...args: any[]) => ExpressionEval;
+    isInstance: boolean;
 
-    constructor(name: string, paramTypes: Type[], returnType: Type, func: (...args: any[]) => ExpressionEval) {
+    constructor(name: string, paramTypes: Type[], returnType: Type, func: (...args: any[]) => ExpressionEval, isInstance: boolean = false) {
         this.name = name;
         this.paramTypes = paramTypes;
         this.returnType = returnType;
         this.func = func;
-       // if(this.func.length != paramTypes.length)
-       //     throw new Error("Parameter count mismatch")
+        this.isInstance = isInstance;
+        // if(this.func.length != paramTypes.length)
+        //     throw new Error("Parameter count mismatch")
     }
 
     arity(): number {
@@ -87,7 +94,7 @@ export class ExtensionType {
         // if(constProcedure.arity() == 0){
         //     throw new Error("Constructor must have one parameter of type " + name)
         // }
-        if(constProcedure.returnType != PrimitiveType.VOID)
+        if (constProcedure.returnType != PrimitiveType.VOID)
             throw new Error("Constructor must have void return type")
         // operations.forEach(o => {
         //     if(o.arity() == 0)
@@ -116,7 +123,7 @@ export function typeName(type?: Type): string | undefined {
         return undefined;
     if (isPrimitiveType(type))
         return type.toString()
-    else if(type == PrimitiveType.NULL)
+    else if (type == PrimitiveType.NULL)
         return "null"
     else if (type instanceof TypeDeclaration)
         return type.name
@@ -152,11 +159,11 @@ function isSameType(a: Type | undefined, b: Type | undefined): boolean {
 }
 
 export function typeCompatibleWith(a: Type | undefined, b: Type | undefined): boolean {
-    if(b == PrimitiveType.ANY)
+    if (b == PrimitiveType.ANY)
         return true
-    else if(a == PrimitiveType.INT && b == PrimitiveType.DOUBLE)
+    else if (a == PrimitiveType.INT && b == PrimitiveType.DOUBLE)
         return true
-    else if(isPrimitiveType(a) && isPrimitiveType(b))
+    else if (isPrimitiveType(a) && isPrimitiveType(b) || a == "String" && b == "String")
         return a == b
     else if (b instanceof ArrayType)
         return a == PrimitiveType.NULL || a instanceof ArrayType && (isSameType(a.componentType, b.componentType))
@@ -165,7 +172,6 @@ export function typeCompatibleWith(a: Type | undefined, b: Type | undefined): bo
     else
         return false
 }
-
 
 
 export class ArrayType {
@@ -193,7 +199,8 @@ export abstract class ASTNode {
         visitor.visit(this);
     }
 
-    validate(errors: StaticError[]) {}
+    validate(errors: StaticError[]) {
+    }
 }
 
 export class Program extends ASTNode {
@@ -227,11 +234,13 @@ export class Program extends ASTNode {
 
     checkStaticErrors(): StaticError[] {
         const errors: StaticError[] = []
-        class VisitAll extends  ASTVisitor {
+
+        class VisitAll extends ASTVisitor {
             visitASTNode(node: ASTNode) {
                 node.validate(errors)
             }
         }
+
         this.accept(new VisitAll())
         return errors
     }
@@ -245,7 +254,7 @@ export class Procedure extends ASTNode {
     returnType?: Type;
     returnTypeRange?: Range;
     body?: BlockStatement;
-    foreignCode ?:(...args: any[]) => ExpressionEval
+    foreignCode ?: (...args: any[]) => ExpressionEval
 
     constructor(range: Range | undefined, name: string, nameRange: Range | undefined, instance: boolean, parameters: Declaration[], returnType?: Type, returnTypeRange?: Range, body?: BlockStatement) {
         super(range);
@@ -287,7 +296,7 @@ export class Procedure extends ASTNode {
         this.checkReturns(errors)
     }
 
-     checkReturns(errors: StaticError[]): void {
+    checkReturns(errors: StaticError[]): void {
         function checkReturnsAux(statement: Statement, procedure: Procedure): void {
             if (statement instanceof ReturnStatement) {
                 if (statement.expression == undefined) {
@@ -369,7 +378,7 @@ export class Declaration extends Statement {
     initializer?: Expression;
 
     constructor(range: Range | undefined, name: string, nameRange: Range | undefined, immutable: boolean, type: Type | string | undefined, typeRange: Range | undefined, initializer?: Expression) {
-        if(initializer instanceof ArrayLiteralExpression && initializer.elements.length == 0)
+        if (initializer instanceof ArrayLiteralExpression && initializer.elements.length == 0)
             (initializer as ArrayLiteralExpression).type = type
 
         super(range);
@@ -387,18 +396,18 @@ export class Declaration extends Statement {
 
     validate(errors: StaticError[]) {
         if (this.initializer && this.initializer.type && !typeCompatibleWith(this.initializer.type, this.type))
-        errors.push(
-            {
-                message: "Incompatible type: expected " + markType(this.type) + " (not " + markType(this.initializer.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.initializer.range as Range,
-                detail: {
-                    related: [this.typeRange],
-                    expected: this.type?.toString(),
-                    found: this.initializer.type.toString()
+            errors.push(
+                {
+                    message: "Incompatible type: expected " + markType(this.type) + " (not " + markType(this.initializer.type) + ")",
+                    type: StaticErrorType.TypeMismatch,
+                    range: this.initializer.range as Range,
+                    detail: {
+                        related: [this.typeRange],
+                        expected: this.type?.toString(),
+                        found: this.initializer.type.toString()
+                    }
                 }
-            }
-        )
+            )
     }
 }
 
@@ -525,8 +534,8 @@ export class BreakStatement extends Statement {
 
     validate(errors: StaticError[]) {
         let parent = this.parent
-        while(parent != null && !(parent instanceof Procedure)) {
-            if(parent instanceof WhileStatement)
+        while (parent != null && !(parent instanceof Procedure)) {
+            if (parent instanceof WhileStatement)
                 return
             parent = parent?.parent
         }
@@ -630,10 +639,10 @@ export class StringLiteral extends Literal<string> {
     }
 }
 
-export class CharLiteral extends Literal<string> {
-    value: string;
+export class CharLiteral extends Literal<number> {
+    value: number;
 
-    constructor(range: Range | undefined, value: string) {
+    constructor(range: Range | undefined, value: number) {
         super(range, PrimitiveType.CHAR);
         this.value = value;
     }
@@ -775,7 +784,7 @@ export class ArrayLiteralExpression extends Expression {
         const commontype = types.find(t => types.filter(x => typeCompatibleWith(x, t)).length == types.length)
 
         super(range, new ArrayType(commontype));
-        if(commontype == PrimitiveType.DOUBLE)
+        if (commontype == PrimitiveType.DOUBLE)
             this.elements = elements.map(e => e instanceof IntLiteral ? new DoubleLiteral(e.range, e.value) : e);
         else
             this.elements = elements;
@@ -1024,7 +1033,7 @@ export class CallExpression extends Expression {
     }
 
     validate(errors: StaticError[]) {
-        if(!this.procedure)
+        if (!this.procedure)
             errors.push({
                 message: `Method not found`,
                 type: StaticErrorType.MethodNotFound,
@@ -1147,11 +1156,12 @@ export function setASTParents(root: ASTNode): void {
 }
 
 export function visitAll(program: Program) {
-    class VisitAll extends  ASTVisitor {
+    class VisitAll extends ASTVisitor {
         visitASTNode(node: ASTNode) {
             console.log(node)
         }
     }
+
     program.accept(new VisitAll())
 }
 
@@ -1228,7 +1238,8 @@ export class ASTVisitor {
         program.typeDeclarations.forEach(typeDeclaration => typeDeclaration.accept(this));
     }
 
-    visitASTNode(_node: ASTNode): void {}
+    visitASTNode(_node: ASTNode): void {
+    }
 
     visitProcedure(procedure: Procedure): void {
         procedure.parameters.forEach(parameter => parameter.accept(this));
@@ -1268,7 +1279,8 @@ export class ASTVisitor {
         statement.body.accept(this);
     }
 
-    visitBreakStatement(_statement: BreakStatement): void {}
+    visitBreakStatement(_statement: BreakStatement): void {
+    }
 
     visitReturnStatement(statement: ReturnStatement): void {
         statement.expression?.accept(this);

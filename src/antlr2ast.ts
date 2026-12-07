@@ -130,6 +130,7 @@ export class JavaCompiler implements Compiler {
     constructor(checkTokenMisconceptions: boolean = true, checkBracketMatching: boolean = true) {
         this.checkTokenMisconceptions = checkTokenMisconceptions;
         this.checkBracketMatching = checkBracketMatching;
+        addStringExtensions(this)
     }
 
     include(src: string): void {
@@ -194,10 +195,10 @@ export class JavaCompiler implements Compiler {
 
     private createProcedureFromExtension(ext: ExtensionProcedure, instanceType: Type | undefined): Procedure {
         const params: Declaration[] = []
-        if (instanceType)
+        if (instanceType && !ext.isInstance)
             params.push(new Declaration(undefined, "this", undefined, true, instanceType, undefined))
         params.push(...ext.paramTypes.map((t, i) => new Declaration(undefined, `$${i}`, undefined, true, t, undefined, undefined)))
-        const proc = new Procedure(undefined, ext.name, undefined, instanceType != undefined, params, ext.returnType)
+        const proc = new Procedure(undefined, ext.name, undefined, instanceType != undefined || ext.isInstance, params, ext.returnType)
         proc.foreignCode = ext.func
         return proc
     }
@@ -266,11 +267,11 @@ type ScopeEntry = {
 
 
 export function mark(text: string): string {
-    return "'" + (text ?? "") + "'";
+    return "`" + (text ?? "") + "`";
 }
 
 export function markType(type: Type | undefined): string {
-    return "'" + (typeName(type) ?? "") + "'";
+    return "`" + (typeName(type) ?? "") + "`";
 }
 
 class LineComment {
@@ -968,7 +969,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         else if (ctx instanceof CharExprContext)
             return new CharLiteral(
                 this.rangeContext(ctx),
-                ctx.CHAR().getText().substring(1, ctx.CHAR().getText().length - 1)
+                ctx.CHAR().getText().charCodeAt(1)
             )
 
         else if (ctx instanceof StringExprContext)
@@ -1084,7 +1085,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         }
     }
 
-    private findMethodInType(type: TypeDeclaration, methodName: string):
+    private findMethodInType(type: Type, methodName: string):
         Procedure | undefined {
         return this.program.procedures.find(p => p.instance && p.name == methodName && p.parameters.length > 0 && p.parameters[0].type == type)
     }
@@ -1105,7 +1106,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         let proc: Procedure | undefined = undefined
 
-        if (target.type instanceof TypeDeclaration)
+        if (target.type instanceof TypeDeclaration || target.type == PrimitiveType.STRING)
             proc = this.findMethodInType(target.type, callCtx._id.text)
         else {
             this.errors.push({
@@ -1118,7 +1119,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         if (!proc) {
             this.errors.push({
-                message: "No method named '" + callCtx._id.text + "' found for type '" + target.type.name + "'",
+                message: "No method named '" + callCtx._id.text + "' found for type '" + target.type + "'",
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(callCtx._id),
                 detail: "AST-instanceCall"
@@ -1265,7 +1266,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
     else if (ctx instanceof CharLiteralContext)
         return new CharLiteral(
             rangeContext(ctx),
-            ctx.CHAR().getText().substring(1, ctx.CHAR().getText().length - 1)
+            ctx.CHAR().getText().charCodeAt(1)
         )
 
     else if (ctx instanceof StringLiteralContext)
@@ -1595,4 +1596,32 @@ function renderExpression(expression: Expression): string {
 
 function renderIndent(indent: number): string {
     return "    ".repeat(indent)
+}
+
+
+function addStringExtensions(compiler: Compiler) {
+    compiler.addExtensionProcedure(new ExtensionProcedure("length", [PrimitiveType.STRING], PrimitiveType.INT, args => {
+        return {
+            evaluation: args[0].evaluation.length,
+            materialization: undefined
+        }
+    }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("charAt", [PrimitiveType.STRING, PrimitiveType.INT], PrimitiveType.CHAR, args => {
+        return {
+            evaluation: args[0].evaluation.charCodeAt(args[1].evaluation),
+            materialization: `'${String.fromCharCode(args[0].evaluation.charCodeAt(args[1].evaluation))}'`
+        }
+    }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("concat", [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
+        return {
+            evaluation: args[0].evaluation + args[1].evaluation,
+            materialization: `'${args[0].evaluation + args[1].evaluation}'`
+        }
+    }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("substring", [PrimitiveType.STRING, PrimitiveType.INT, PrimitiveType.INT], PrimitiveType.STRING, args => {
+        return {
+            evaluation: args[0].evaluation.substring(args[1].evaluation, args[2].evaluation),
+            materialization: `'${args[0].evaluation.substring(args[1].evaluation, args[2].evaluation)}'`
+        }
+    }, true))
 }

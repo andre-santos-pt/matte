@@ -477,6 +477,8 @@ export class Interpreter {
             return "[" + value.map(e => this.prettyPrint(e)).join(", ") + "]"
         else if (typeof value == "object")
             return JSON.stringify(value)
+        else if(typeof value == "string")
+                return `"${value}"`
         else if (value == null)
             return "null"
         else
@@ -512,12 +514,12 @@ export class Interpreter {
         else if (e instanceof CharLiteral)
             return {
                 evaluation: e.value,
-                materialization: `'${e.value}'`
+                materialization: `'${String.fromCharCode(e.value)}'`
             }
         else if (e instanceof StringLiteral)
             return {
                 evaluation: e.value,
-                materialization: e.value.toString()
+                materialization: `\"${e.value.toString()}\"`
             }
 
         else if (e instanceof NullLiteral)

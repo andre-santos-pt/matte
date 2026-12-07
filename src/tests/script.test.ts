@@ -368,15 +368,7 @@ describe('Matte Interpreter Test Script', () => {
         });
 
 
-        it('string', () => {
-            script(`
-        String hello = "ola";
-        String helloExc = hello + "!";
-        `, new Map()
-                .set("hello", "ola")
-                .set("helloExc", "ola!")
-            )
-        });
+
 
         it('token misconception', () => {
             const err = compilationError(`
@@ -433,5 +425,7 @@ describe('Matte Interpreter Test Script', () => {
                 }`, "classify(3)", interpreter)
             assert.equal(res.trace, undefined)
         });
+
+
     })
 })

@@ -19,7 +19,7 @@ import {JavaCompiler} from "./src/antlr2ast.ts";
 
 window.callstack_matte = callstack_matte;
 window.sysout_matte = sysout_matte;
-//window.compile = (src) => new JavaCompiler().compile(src);
+window.compile = (src) => new JavaCompiler().compile(src);
 
 window.flatTrace = (trace) => {
     if(trace.children)

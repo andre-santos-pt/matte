@@ -113,5 +113,44 @@ describe('Matte Interpreter Test Extensions', () => {
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
             assert.equal(res.result.evaluation, 2);
         })
+
+        it('string default extensions', () => {
+            const program = compileAssert(`
+                char lastChar() {
+                    String str = "hello";
+                    str = str.concat(" world");
+                    String sub = str.substring(0, 5);
+                    int len = sub.length();
+                    char ch = sub.charAt(len - 1);
+                    return ch;
+                }
+            `)
+            const interpreter = new Interpreter();
+            let res = interpreter.runProgram(program, assertCompileCall(program,"lastChar()"));
+            assert.equal(res.result.evaluation, "o".charCodeAt(0));
+        })
+
+        it('string extension', () => {
+            const compiler = new JavaCompiler()
+            compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
+                return {
+                    evaluation: args[0].evaluation === "",
+                    materialization: `'${args[0].evaluation === ""}'`
+                }
+            }, true))
+            const program = compileAssert(`
+                int test() {
+                    String str = "";
+                    if(str.isEmpty()) {
+                        return 1;
+                    } else {
+                        return 0;
+                    }
+                }
+            `, compiler)
+            const interpreter = new Interpreter();
+            let res = interpreter.runProgram(program, assertCompileCall(program,"test()"));
+            assert.equal(res.result.evaluation, 1);
+        })
     })
 })
