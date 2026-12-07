@@ -46,6 +46,7 @@ export default class MatteAceEditor {
     runBtn!: HTMLButtonElement;
     callBox?: HTMLInputElement;
     resultLabel!: HTMLSpanElement;
+    messageLabel!: HTMLSpanElement;
     debugBox!: HTMLDivElement;
     debugBtn!: HTMLButtonElement;
     slider!: HTMLInputElement;
@@ -66,7 +67,7 @@ export default class MatteAceEditor {
     private extensionEditorPane?: HTMLDivElement;
     preprocessors: ((p: Program) => void)[] = [];
     beforeRunListeners: Array<() => void> = [];
-    afterRunListeners: Array<(result: InterpreterResult) => void> = [];
+    afterRunListeners: Array<(result: InterpreterResult | undefined) => void> = [];
     stepListeners: Array<(trace: TraceEntry[], index: number) => void> = [];
     compilationListeners: Array<(compilation: CompilationResult) => void> = [];
     settings: Settings;
@@ -151,7 +152,7 @@ export default class MatteAceEditor {
         this.settingsMenu = this.settings.createSettingsMenu();
 
         this.runBar = document.createElement('div');
-        this.runBar.style = "display: flex; align-items: center; gap: 10px; margin-top: 5px; margin-bottom: 5px";
+        this.runBar.style = "display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 5px; margin-bottom: 5px";
 
         if (!this.norun)
             this.addRunButton();
@@ -184,11 +185,11 @@ export default class MatteAceEditor {
             this.clearPopups();
             this.clearErrorMarkers();
             this.editor.session.clearAnnotations();
-            if (result.trace)
+            if (result?.trace)
                 this.trace = flatTrace(result.trace).filter(e => e.range && e.range.end <= this.editor.getValue().length)
-            if (result.runtimeError)
+            if (result?.runtimeError)
                 this.markRuntimeError(result.runtimeError);
-            else if (this.compilation?.program?.block && result.trace?.children?.length)
+            else if (this.compilation?.program?.block && result?.trace?.children?.length)
                 this.createScopePopups(last(result.trace.children).stack.variables);
         });
 
@@ -377,7 +378,13 @@ export default class MatteAceEditor {
         this.resultLabel.title = "Result of the last evaluation";
         this.resultLabel.style = "font-family: monospace; font-weight: bold; margin-left: 10px;";
 
+        this.messageLabel = document.createElement('span');
+        this.messageLabel.title = "Messages";
+        this.messageLabel.style = "flex-basis: 100%; font-family: monospace; font-size: small; margin-left: 10px; color: #a19f9f; font-style: italic";
+
         callBox.after(this.resultLabel);
+        this.runBar.append(this.messageLabel);
+
         callBox.addEventListener('input', () => {
             this.resultLabel.style.visibility = "hidden";
             this.clearCallErrorMark();
@@ -399,35 +406,34 @@ export default class MatteAceEditor {
         this.editor.session.on('change', () => {
             this.resultLabel.textContent = '';
             this.resultLabel.style.visibility = "hidden";
+            this.messageLabel.innerHTML = ''
         });
         this.afterRunListeners.push(result => this.updateCallBar(result))
         this.createDebugBox();
     }
 
-    updateCallBar(result: InterpreterResult): void {
+    updateCallBar(result: InterpreterResult | undefined): void {
+        if (!result) {
+            this.resultLabel.style.visibility = "hidden";
+            return;
+        }
         this.clearSecondaryMarkers();
         this.clearCallErrorMark();
-        this.resultLabel.style.visibility = result.result?.evaluation !== undefined ? "visible" : "hidden";
-        if (this.compilation?.errors?.length == 0 && !result.runtimeError) {
+        this.resultLabel.style.visibility = result?.result?.evaluation !== undefined ? "visible" : "hidden";
+        if (this.compilation?.errors?.length == 0 && !result?.runtimeError) {
             this.resultLabel.innerHTML = '';
-            if (result.result?.evaluation !== undefined)
+            if (result?.result?.evaluation !== undefined)
                 this.resultLabel.innerHTML = ' = ' + this.prettyPrint(result.result.evaluation, result.type, true);
-
-
-            const trace = result.trace;
+            const trace = result?.trace;
             if (trace?.children?.length) {
                 const finalVariables = last(trace.children).stack.variables;
                 for (const [key, value] of trace.stack.variables) {
                     const lastValue = finalVariables.get(key);
-                    // TODO broken feature because of trace on root with no variables (see stackheap extension)
-                    if (lastValue && JSON.stringify(value.evaluation) !== JSON.stringify(lastValue.evaluation)) {
+                    if (lastValue?.uuid && JSON.stringify(value.evaluation) !== JSON.stringify(lastValue.evaluation)) {
                         const map = new Map();
                         map.set(key, lastValue);
                         this.createScopePopups(map);
-                        if (this.resultLabel.innerHTML !== "")
-                            this.resultLabel.innerHTML += "<br>";
-                        this.resultLabel.innerHTML += "Argument modified"
-                        this.resultLabel.style.visibility = "visible"
+                        this.messageLabel.innerHTML = "Argument modified"
                     }
                 }
 
@@ -528,8 +534,8 @@ export default class MatteAceEditor {
         this.forwardBtn.after(this.closeDebugBtn);
 
         this.afterRunListeners.push(result => {
-            this.debugBtn.style.visibility = result.trace ? "visible" : "hidden" //&& this.compilation?.errors?.length == 0 ? "visible" : "hidden";
-            if (result.trace)
+            this.debugBtn.style.visibility = result?.trace ? "visible" : "hidden" //&& this.compilation?.errors?.length == 0 ? "visible" : "hidden";
+            if (result?.trace)
                 this.setDebugMode(false);
         })
     }
@@ -637,17 +643,18 @@ export default class MatteAceEditor {
     // TODO rename
     runParser(call: string): void {
         this.clearPopups();
+        this.messageLabel.innerHTML = '';
         this.beforeRunListeners.forEach(l => l());
         if (this.compilation?.program) {
             const callExp = call == "" ? undefined : this.compiler.compileCall(this.compilation?.program, call);
             if (callExp instanceof StaticError) {
                 let msg = callExp.message;
                 if (callExp.detail?.hint)
-                    msg += "<br>" + callExp.detail.detail?.hint
-                this.resultLabel.style.visibility = "visible";
-                this.resultLabel.innerHTML = "<span style='color: #a19f9f; font-style: italic'>" + msg + "</span>";
+                    msg += ". " + callExp.detail?.hint
+                this.messageLabel.innerHTML = msg;
                 this.markCallError(callExp);
                 callExp.detail?.related?.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
+                this.afterRunListeners.forEach(l => l(undefined));
             } else {
                 const result = this.createInterpreter().runProgram(this.compilation?.program, callExp)
                 this.result = result;

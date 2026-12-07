@@ -819,10 +819,11 @@ export class Interpreter {
             return foreignEval
         }
         else {
-            this.addTrace(call, true, isReturn, undefined, mat)
             this.scope.push({
                 variables
             })
+            this.addTrace(call, true, isReturn, undefined, mat)
+
 
             try {
                 p.body?.statements?.forEach(s => this.execute(s));
