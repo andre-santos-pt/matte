@@ -342,7 +342,7 @@ export class Interpreter {
                 })
             } else {
                 const exp = this.evaluate(s.initializer as Expression)
-                this.addTrace(s.initializer, false, false, exp.evaluation, exp.materialization, exp.uuid)
+                //this.addTrace(s.initializer, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 this.topScope().variables.set(s.name, {
                     name: s.name,
                     type: s.type,
@@ -373,7 +373,7 @@ export class Interpreter {
             } else if (s.expression instanceof BinaryExpression && s.expression.right instanceof Variable && s.expression.right.declaration == s.variable) {
                 assVar.materialization = this.evaluate(s.expression.left).evaluation + " " + s.expression.operator + " " + paren(assVar?.materialization)
             } else {
-                this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
+                //this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 assVar.materialization = exp.materialization
             }
             assVar.evaluation = exp.evaluation
@@ -535,16 +535,20 @@ export class Interpreter {
         } else if (e instanceof UnaryExpression) {
             const expVal = this.evaluate(e.expression);
             if (e.operator === "-") {
-                this.addTrace(e, false, isReturn, -expVal.evaluation, "-(" + expVal.evaluation + ")")
+                const evaluation = -expVal.evaluation;
+                const materialization = "-(" + expVal.materialization + ")";
+                this.addTrace(e, false, isReturn, evaluation, materialization);
                 return {
-                    evaluation: -expVal.evaluation,
-                    materialization: expVal.materialization
+                    evaluation,
+                    materialization
                 }
             } else if (e.operator === "!") {
-                this.addTrace(e, false, isReturn, !expVal.evaluation, "!(" + expVal.evaluation + ")")
+                const evaluation = !expVal.evaluation;
+                const materialization = "!(" + expVal.materialization + ")";
+                this.addTrace(e, false, isReturn, evaluation, materialization);
                 return {
-                    evaluation: !expVal.evaluation,
-                    materialization: expVal.materialization
+                    evaluation,
+                    materialization
                 }
             } else
                 throw {
@@ -824,7 +828,8 @@ export class Interpreter {
                 p.body?.statements?.forEach(s => this.execute(s));
             } catch (e: any) {
                 if ('evaluation' in e) {
-                    this.addCallTraceEnd(call, e.evaluation, e.materialization)
+                    if(call.parent)
+                        this.addCallTraceEnd(call, e.evaluation, e.materialization)
                     this.scope.pop()
                     return e
                 } else
@@ -838,7 +843,8 @@ export class Interpreter {
                 }
             }
             this.addTraceRange(p?.body?.endRange, false, false, undefined, undefined, undefined, "invocation-termination")
-            this.addCallTraceEnd(call, undefined, undefined)
+            if(call.parent)
+                this.addCallTraceEnd(call, undefined, undefined)
             this.scope.pop()
             return {
                 evaluation: undefined,
