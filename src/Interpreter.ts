@@ -399,7 +399,7 @@ export class Interpreter {
                 )
 
             const exp = this.evaluate(s.expression)
-            this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
+            //this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
             arrayVal[index] = exp.evaluation
         } else if (s instanceof IfStatement) {
             const conditionVal = this.evaluate(s.guard);
