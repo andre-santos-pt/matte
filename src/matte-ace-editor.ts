@@ -12,6 +12,7 @@ import {
     CompilationResult,
     Compiler,
     Expression,
+    PrimitiveType,
     Program,
     StaticError,
     Type
@@ -538,10 +539,14 @@ export default class MatteAceEditor {
         this.forwardBtn.after(this.closeDebugBtn);
 
         this.afterRunListeners.push(result => {
-            this.debugBtn.style.visibility = result?.trace ? "visible" : "hidden" //&& this.compilation?.errors?.length == 0 ? "visible" : "hidden";
+            this.debugBtn.style.visibility = result?.trace ? "visible" : "hidden"
             if (result?.trace)
                 this.setDebugMode(false);
         })
+
+        this.editor.session.on('change', () => {
+            this.debugBtn.style.visibility = "hidden";
+        });
     }
 
     setReadOnly(value: boolean) {
@@ -693,7 +698,7 @@ export default class MatteAceEditor {
                     ? this.trace.filter((prev, i) => i < index && prev.range?.start === range.start && prev.range?.end === range.end && prev.evaluation != null)
                     : [];
                 prevText = prev.map(p => {
-                    const mat = p.materialization ? " (" + this.pretty(p.materialization) + ")" : "";
+                    const mat = p.materialization && t.materialization !== p.evaluation.toString() ? " (" + this.pretty(p.materialization) + ")" : "";
                     return "<span class=\"materialization\">" + this.prettyPrint(p.evaluation) + mat + "</span>";
                 }).join("\n")
                 if (prevText.length > 0)
@@ -873,8 +878,10 @@ export default class MatteAceEditor {
             return
 
         for (const [key, value] of dataMap) {
+            if(!value.evaluation)
+                continue;
             const mat = variableMaterialization(value)
-            const matText = mat ? "<small> (" + mat + ")</small>" : "";
+            const matText = mat && mat !== value.evaluation.toString() ? "<small> (" + mat + ")</small>" : "";
             if (value.declaration)
                 this.popup(value.declaration.end, this.prettyPrint(value.evaluation, value.type) + matText, false);
 

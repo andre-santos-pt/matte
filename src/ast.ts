@@ -127,7 +127,7 @@ export function typeName(type?: Type): string | undefined {
 }
 
 export function isPrimitiveType(type: Type | undefined) {
-    return type == PrimitiveType.INT || type == PrimitiveType.DOUBLE || type == PrimitiveType.CHAR || type == PrimitiveType.BOOLEAN || type == PrimitiveType.STRING
+    return type == PrimitiveType.INT || type == PrimitiveType.DOUBLE || type == PrimitiveType.CHAR || type == PrimitiveType.BOOLEAN
 }
 
 export function isNumberType(type?: Type) {

@@ -342,7 +342,8 @@ export class Interpreter {
                 })
             } else {
                 const exp = this.evaluate(s.initializer as Expression)
-                //this.addTrace(s.initializer, false, false, exp.evaluation, exp.materialization, exp.uuid)
+                if(s.initializer.isSimple())
+                    this.addTrace(s.initializer, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 this.topScope().variables.set(s.name, {
                     name: s.name,
                     type: s.type,
@@ -373,7 +374,8 @@ export class Interpreter {
             } else if (s.expression instanceof BinaryExpression && s.expression.right instanceof Variable && s.expression.right.declaration == s.variable) {
                 assVar.materialization = this.evaluate(s.expression.left).evaluation + " " + s.expression.operator + " " + paren(assVar?.materialization)
             } else {
-                //this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
+                if(s.expression.isSimple())
+                    this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 assVar.materialization = exp.materialization
             }
             assVar.evaluation = exp.evaluation
@@ -399,7 +401,8 @@ export class Interpreter {
                 )
 
             const exp = this.evaluate(s.expression)
-            //this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
+            if(s.expression.isSimple())
+                this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
             arrayVal[index] = exp.evaluation
         } else if (s instanceof IfStatement) {
             const conditionVal = this.evaluate(s.guard);
@@ -807,9 +810,9 @@ export class Interpreter {
         if (p.instance)
             mat = p.name === "$init"
                 ? thisVal?.materialization ?? ""
-                : thisVal?.materialization + "." + p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join() + ")"
+                : thisVal?.materialization + "." + p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join(", ") + ")"
         else
-            mat = p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join() + ")"
+            mat = p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join(", ") + ")"
 
         if(p.foreignCode) {
             this.addTrace(call, true, isReturn, undefined, mat, undefined, p.name)
