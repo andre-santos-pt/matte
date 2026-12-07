@@ -934,6 +934,8 @@ export default class MatteAceEditor {
             return formatNumberIfNeeded(value);
         else if (typeof value === "number" && Number.isInteger(value) && type === "double")
             return value.toString() + ".0";
+        else if (typeof value === "number" && type === "char")
+            return "'" + String.fromCharCode(value) + "'";
         else if (typeof value === "string")
             return "\"" + value + "\""
         else
