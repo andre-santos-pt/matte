@@ -2,6 +2,7 @@ import ts from "typescript";
 
 type ExprNode =
     | { type: "Literal"; value: string }
+    | { type: "Unary"; op: string; operand: ExprNode }
     | { type: "Binary"; op: string; left: ExprNode; right: ExprNode };
 
 const PRECEDENCE: Record<string, number> = {
@@ -13,7 +14,7 @@ const PRECEDENCE: Record<string, number> = {
 
 // 1. Lexer / Tokenizer
 function tokenize(input: string): string[] {
-    return input.match(/-?\d+(\.\d+)?|\+|\-|\*|\/|\(\vert{}\)/g) || [];
+    return input.match(/\d+(?:\.\d+)?|[+\-*/()]|\s+/g)?.filter(token => !/^\s+$/.test(token)) || [];
 }
 
 // 2. Parser
@@ -22,6 +23,9 @@ function parse(tokens: string[]): ExprNode {
 
     function parsePrimary(): ExprNode {
         const token = tokens[pos++];
+        if (token === "+" || token === "-") {
+            return { type: "Unary", op: token, operand: parsePrimary() };
+        }
         if (token === "(") {
             const expr = parseExpression(0);
             pos++; // consume ')'
@@ -52,6 +56,12 @@ function parse(tokens: string[]): ExprNode {
 // 3. Serializer (Formats AST back to minimal expression string)
 function format(node: ExprNode, parentOp?: string, isRightChild?: boolean): string {
     if (node.type === "Literal") return node.value;
+    if (node.type === "Unary") {
+        const operand = format(node.operand);
+        const needsParens = node.operand.type !== "Literal";
+        const result = `${node.op}${needsParens ? `(${operand})` : operand}`;
+        return result;
+    }
 
     const currentPrec = PRECEDENCE[node.op];
     const parentPrec = parentOp ? PRECEDENCE[parentOp] : 0;
