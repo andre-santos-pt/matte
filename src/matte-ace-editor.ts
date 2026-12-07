@@ -9,8 +9,12 @@ import {
 } from "./Interpreter";
 import type {Ace} from "ace-builds";
 import {
-    CompilationResult, Compiler, Expression,
-    ExtensionProcedure, ExtensionType, Program, StaticError, Type
+    CompilationResult,
+    Compiler,
+    Expression,
+    Program,
+    StaticError,
+    Type
 } from "./ast";
 import MatteRange from "./Range";
 import {SettingProperty, Settings} from "./settings";
@@ -598,8 +602,8 @@ export default class MatteAceEditor {
     }
 
     checkCompilation(): void {
-        if (!this.settings.autocompile)
-            return;
+        // if (!this.settings.autocompile)
+        //     return;
 
         const code = this.getCodeToCompile()
         if (code === this.lastCompilationSource)
@@ -611,11 +615,11 @@ export default class MatteAceEditor {
         this.clearErrorMarkers();
         this.editor.session.clearAnnotations();
 
+        if (this.runBtn)
+            this.runBtn.disabled = this.compilation.errors.length > 0 && this.settings[SettingProperty.AutoCompile];
+
         this.compilation.errors.forEach(e => {
             this.markCompilationError(e);
-            if (this.runBtn)
-                this.runBtn.disabled = true;
-
         })
 
         this.updatePopupsAtCursor();
@@ -645,7 +649,9 @@ export default class MatteAceEditor {
         this.clearPopups();
         this.messageLabel.innerHTML = '';
         this.beforeRunListeners.forEach(l => l());
-        if (this.compilation?.program) {
+
+        this.checkCompilation();
+        if (this.compilation?.errors.length == 0 && this.compilation?.program) {
             const callExp = call == "" ? undefined : this.compiler.compileCall(this.compilation?.program, call);
             if (callExp instanceof StaticError) {
                 let msg = callExp.message;

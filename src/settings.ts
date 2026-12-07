@@ -73,7 +73,13 @@ const settingsConf: Record<SettingProperty, SettingsConf> = {
         label: "Auto run"
     },
     [SettingProperty.AutoCompile]: {
-        label: "Auto compile"
+        label: "Auto compile",
+        action: (editor, value) => {
+            if (value)
+                editor.compilationCheckInterval = window.setInterval(() => editor.checkCompilation(), 1000);
+            else
+                window.clearInterval(editor.compilationCheckInterval);
+        }
     },
     [SettingProperty.CompilationHints]: {
         label: "Compilation hints",
