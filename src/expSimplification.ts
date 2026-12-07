@@ -86,6 +86,8 @@ function format(node: ExprNode, parentOp?: string, isRightChild?: boolean): stri
 
 export function simplifyExpression(code: string): string {
     const tokens = tokenize(code);
+    if (tokens.join("") !== code.replace(/\s/g, "")) return code;
+
     const ast = parse(tokens);
     const simp = format(ast);
     return simp;

@@ -12,4 +12,8 @@ describe("simplifyExpression", () => {
     it("preserves parentheses required by binary precedence", () => {
         expect(simplifyExpression("10 - (5 - 2)")).toBe("10 - (5 - 2)");
     });
+
+    it("leaves expressions with unsupported operators unchanged", () => {
+        expect(simplifyExpression("!(3 < 0)")).toBe("!(3 < 0)");
+    });
 });
