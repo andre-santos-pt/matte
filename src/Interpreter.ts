@@ -807,9 +807,9 @@ export class Interpreter {
         if (p.instance)
             mat = p.name === "$init"
                 ? thisVal?.materialization ?? ""
-                : thisVal?.materialization + "." + p.name + "(" + argValues.map(a => a?.materialization).join() + ")"
+                : thisVal?.materialization + "." + p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join() + ")"
         else
-            mat = p.name + "(" + argValues.map(a => a?.materialization).join() + ")"
+            mat = p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join() + ")"
 
         if(p.foreignCode) {
             this.addTrace(call, true, isReturn, undefined, mat, undefined, p.name)
@@ -823,7 +823,6 @@ export class Interpreter {
                 variables
             })
             this.addTrace(call, true, isReturn, undefined, mat)
-
 
             try {
                 p.body?.statements?.forEach(s => this.execute(s));
