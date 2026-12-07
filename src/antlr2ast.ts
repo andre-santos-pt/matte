@@ -1118,12 +1118,14 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         }
 
         if (!proc) {
+            const possible = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type)
             this.errors.push({
-                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
+                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`, // TODO type name blank for String
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(callCtx._id),
                 detail: {
-                    related: target instanceof Variable ? [target.declaration.typeRange] : []
+                    related: target instanceof Variable ? [target.declaration.typeRange] : [],
+                    hint: "Available methods for this type are: " + possible.map(p => mark(p.name)).join(", ")
                 }
             })
             return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
@@ -1300,13 +1302,14 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
                 false
             )
         } else {
+            const possible = program.procedures.filter(p => !p.instance)
             throw {
                 message: `No method named ${mark(ctx._id.text)} found`,
                 type: StaticErrorType.MethodNotFound,
                 range: rangeToken(ctx._id),
                 detail: {
                     related: program.procedures.map(p => p.nameRange),
-                    hint: program.procedures.length == 0 ? undefined : "Do you mean " + program.procedures.map(p => mark(p.name)).join(", ") + "?"
+                    hint: program.procedures.length == 0 ? undefined : "Do you mean " + possible.map(p => mark(p.name)).join(", ") + "?"
                 }
             }
         }
