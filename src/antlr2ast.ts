@@ -1119,10 +1119,12 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         if (!proc) {
             this.errors.push({
-                message: "No method named '" + callCtx._id.text + "' found for type '" + target.type + "'",
+                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(callCtx._id),
-                detail: "AST-instanceCall"
+                detail: {
+                    related: target instanceof Variable ? [target.declaration.typeRange] : []
+                }
             })
             return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
         }
@@ -1148,7 +1150,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 this.checkArgs(ctx.newCall()?.expList()?.exp_list() ?? [ctx.newCall()], args, constructor, 1);
             else if (args.length > 0) {
                 this.errors.push({
-                    message: `Class '${type.name}' has no constructor accepting arguments`,
+                    message: `Class ${markType(type)} has no constructor accepting arguments`,
                     type: StaticErrorType.NumberArgumentsMismatch,
                     range: this.rangeContext(ctx)
                 });
@@ -1166,7 +1168,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
         if (!proc) {
             this.errors.push({
-                message: "No method named '" + ctx._id.text + "' found",
+                message: `No method named ${mark(ctx._id.text)} found`,
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(ctx._id),
                 detail: "AST-call"

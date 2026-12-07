@@ -192,8 +192,11 @@ export default class MatteAceEditor {
             this.editor.session.clearAnnotations();
             if (result?.trace)
                 this.trace = flatTrace(result.trace).filter(e => e.range && e.range.end <= this.editor.getValue().length)
-            if (result?.runtimeError)
+            if (result?.runtimeError) {
+                this.messageLabel.style.visibility = "visible";
+                this.messageLabel.innerHTML = result.runtimeError.message;
                 this.markRuntimeError(result.runtimeError);
+            }
             else if (this.compilation?.program?.block && result?.trace?.children?.length)
                 this.createScopePopups(last(result.trace.children).stack.variables);
         });
