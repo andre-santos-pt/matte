@@ -55,7 +55,7 @@ export interface Compiler {
 
     toSourceCode(program: Program): string
 
-    addExtensionProcedure(ext: ExtensionProcedure): void
+    addExtensionProcedure(ext: ExtensionProcedure): Procedure
 
     addExtensionType(ext: ExtensionType): void
 }
@@ -1015,11 +1015,11 @@ export class LogicalExpression extends BinaryExpression {
 
 export class CallExpression extends Expression {
     procedure: Procedure | undefined;
-    procedureNameRange: Range;
+    procedureNameRange: Range | undefined;
     args: Expression[];
     instanceCall: boolean;
 
-    constructor(range: Range, proc: Procedure | undefined, procedureNameRange: Range, args: Expression[], instanceCall: boolean) {
+    constructor(range: Range, proc: Procedure | undefined, procedureNameRange: Range | undefined, args: Expression[], instanceCall: boolean) {
         // TODO arg types
         super(range, proc instanceof Procedure ? proc.returnType : undefined);
         this.procedure = proc;
@@ -1037,7 +1037,7 @@ export class CallExpression extends Expression {
             errors.push({
                 message: `Method not found`,
                 type: StaticErrorType.MethodNotFound,
-                range: this.procedureNameRange
+                range: this.procedureNameRange ?? this.range as Range
             })
     }
 

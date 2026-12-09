@@ -204,7 +204,9 @@ export class JavaCompiler implements Compiler {
     }
 
     addExtensionProcedure(ext: ExtensionProcedure) {
-        this.baseProgram.procedures.push(this.createProcedureFromExtension(ext, undefined))
+        const p = this.createProcedureFromExtension(ext, undefined)
+        this.baseProgram.procedures.push(p)
+        return p
     }
 
     addExtensionType(ext: ExtensionType) {
@@ -991,9 +993,9 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         else if (ctx instanceof BinaryOpAddContext) {
             const left = this.expToAST(ctx._left)
             const right = this.expToAST(ctx._right)
-            // TODO string concat
-            // if(left.type == PrimitiveType.STRING || right.type == PrimitiveType.STRING)
-            //     return new CallExpression(this.rangeContext(ctx), t)
+            if(left.type == PrimitiveType.STRING || right.type == PrimitiveType.STRING) {
+                return new CallExpression(this.rangeContext(ctx), stringConcat, undefined, [left, right], true)
+            }
             return new ArithmeticExpression(
                 this.rangeContext(ctx),
                 ctx.bopAdd().getText(),
@@ -1603,6 +1605,7 @@ function renderIndent(indent: number): string {
     return "    ".repeat(indent)
 }
 
+let stringConcat: Procedure| undefined
 
 function addStringExtensions(compiler: Compiler) {
     compiler.addExtensionProcedure(new ExtensionProcedure("length", [PrimitiveType.STRING], PrimitiveType.INT, args => {
@@ -1623,7 +1626,7 @@ function addStringExtensions(compiler: Compiler) {
             materialization: `'${String.fromCharCode(args[0].evaluation.charCodeAt(args[1].evaluation))}'`
         }
     }, true))
-    compiler.addExtensionProcedure(new ExtensionProcedure("concat", [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
+    stringConcat = compiler.addExtensionProcedure(new ExtensionProcedure("concat", [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
         return {
             evaluation: args[0].evaluation + args[1].evaluation,
             materialization: `'${args[0].evaluation + args[1].evaluation}'`

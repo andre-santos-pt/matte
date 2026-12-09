@@ -37,10 +37,17 @@ describe('Matte Strings and Chars', () => {
         it('string', () => {
             script(`
         String hello = "ola";
+        String helloQuote = "ola" + "??";
         String helloExc = hello + "!";
+        String hello123 = hello + 123;
+        String helloNum = 123 + hello;
+      
         `, new Map()
                 .set("hello", "ola")
+                .set("helloQuote", "ola??")
                 .set("helloExc", "ola!")
+                .set("hello123", "ola123")
+                .set("helloNum", "123ola")
             )
         });
 
