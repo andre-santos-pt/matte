@@ -5,6 +5,7 @@ import {
     ArrayElementExpression,
     ArrayLengthExpression,
     ArrayLiteralExpression,
+    AssertStatement,
     Assignment,
     ASTNode,
     BinaryExpression,
@@ -77,7 +78,8 @@ export enum RuntimeErrorType {
     StackOverflow,
     MaxIterationsReached,
     NumberOverflow,
-    NoMainMethod
+    NoMainMethod,
+    AssertionFailed
 }
 
 interface StackFrame {
@@ -318,14 +320,12 @@ export class Interpreter {
     }
 
     private addTraceRuntimeError(node: ASTNode, error: RuntimeError) {
-        if (!this.traceOn)
-            return
-
-        last(this.traceStack).children?.push({
-            stack: this.cloneStackFrame(last(this.scope)),
-            range: node.range,
-            error
-        });
+        if (this.traceOn)
+            last(this.traceStack).children?.push({
+                stack: this.cloneStackFrame(last(this.scope)),
+                range: node.range,
+                error
+            });
         throw {
             runtimeError: error
         }
@@ -433,6 +433,19 @@ export class Interpreter {
             this.addTrace(s, false, false, undefined)
             throw {
                 break_: true
+            }
+        } else if (s instanceof AssertStatement) {
+            if (!this.evaluate(s.condition).evaluation) {
+                let detail: string | undefined
+                if (s.detail) {
+                    const value = this.evaluate(s.detail).evaluation
+                    detail = typeof value === "string" ? value : this.prettyPrint(value)
+                }
+                this.addTraceRuntimeError(s, {
+                    type: RuntimeErrorType.AssertionFailed,
+                    message: detail === undefined ? "Assertion failed" : `Assertion failed: ${detail}`,
+                    range: s.condition.range
+                })
             }
         } else if (s instanceof CallStatement) {
             if (s.expression instanceof CallExpression)

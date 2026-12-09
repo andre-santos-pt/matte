@@ -4,6 +4,7 @@ import JavaGrammarParser, {
     ArrayExprContext,
     ArrayLiteralBracketsContext,
     ArrayLiteralContext,
+    AssertStmtContext,
     AssignmentContext,
     BinaryOpAddContext,
     BinaryOpLogContext,
@@ -63,6 +64,7 @@ import {
     ArrayLengthExpression,
     ArrayLiteralExpression,
     ArrayType,
+    AssertStatement,
     Assignment,
     BlockStatement,
     BooleanLiteral,
@@ -919,6 +921,13 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     visitBreak = (ctx: BreakContext) =>
         new BreakStatement(this.rangeContext(ctx))
 
+    visitAssertStmt = (ctx: AssertStmtContext) =>
+        new AssertStatement(
+            this.rangeContext(ctx),
+            this.expToAST(ctx._expression),
+            ctx._detail ? this.expToAST(ctx._detail) : undefined
+        )
+
     visitReturn = (ctx: ReturnContext) =>
         new ReturnStatement(
             this.rangeContext(ctx),
@@ -1533,6 +1542,8 @@ function renderStatement(statement: Statement, indent = 0): string {
         code = `${prefix}while (${renderExpression(statement.guard)}) ${renderBranch(statement.body, indent)}`
     else if (statement instanceof BreakStatement)
         code = `${prefix}break;`
+    else if (statement instanceof AssertStatement)
+        code = `${prefix}assert ${renderExpression(statement.condition)}${statement.detail ? ` : ${renderExpression(statement.detail)}` : ""};`
     else if (statement instanceof ReturnStatement)
         code = `${prefix}return${statement.expression ? ` ${renderExpression(statement.expression)}` : ""};`
     else if (statement instanceof CallStatement)

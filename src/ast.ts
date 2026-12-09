@@ -540,6 +540,21 @@ export class BreakStatement extends Statement {
     }
 }
 
+export class AssertStatement extends Statement {
+    condition: Expression;
+    detail?: Expression;
+
+    constructor(range: Range, condition: Expression, detail?: Expression) {
+        super(range);
+        this.condition = condition;
+        this.detail = detail;
+    }
+
+    validate(errors: StaticError[]) {
+        checkTypeMismatch(errors, this.condition.range as Range, PrimitiveType.BOOLEAN, this.condition)
+    }
+}
+
 export class ReturnStatement extends Statement {
     expression?: Expression;
 
@@ -1186,6 +1201,8 @@ export class ASTVisitor {
             this.visitWhileStatement(node);
         else if (node instanceof BreakStatement)
             this.visitBreakStatement(node);
+        else if (node instanceof AssertStatement)
+            this.visitAssertStatement(node);
         else if (node instanceof ReturnStatement)
             this.visitReturnStatement(node);
         else if (node instanceof CallStatement)
@@ -1278,6 +1295,11 @@ export class ASTVisitor {
     }
 
     visitBreakStatement(_statement: BreakStatement): void {
+    }
+
+    visitAssertStatement(statement: AssertStatement): void {
+        statement.condition.accept(this);
+        statement.detail?.accept(this);
     }
 
     visitReturnStatement(statement: ReturnStatement): void {

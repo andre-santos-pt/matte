@@ -29,9 +29,11 @@ LCURLY statement* RCURLY  #BlockStmt
 | if                     #IfElseStmt
 | while                    #WhileStmt
 | for                       #ForStmt
-| ((declaration | assignment | arrayAssignment | inc | dec | return | break | call | instanceCallStatement) TERM) #Stmt
+| ((declaration | assignment | arrayAssignment | inc | dec | return | break | call | instanceCallStatement | assertStmt) TERM) #Stmt
 //| nop
 ;
+
+assertStmt: ASSERT expression=exp (COLON detail=exp)?;
 
 
 if: IF ((LPAREN expression=exp? RPAREN)|expression=exp) ifcase=statement (ELSE elsecase=statement)?;
@@ -219,6 +221,8 @@ FOR: 'for';
 RETURN: 'return';
 
 BREAK: 'break';
+
+ASSERT: 'assert';
 
 NEW: 'new';
 
