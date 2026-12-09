@@ -21,6 +21,20 @@ describe('Matte Strings and Chars', () => {
         });
 
 
+        it('char primitive and literals', () => {
+            cases(`
+                char getChar() {
+                    char first = 'a';
+                    char[] letters = {'b', 'c'};
+                    return 'z';
+                }
+                char echo(char value) {
+                    return value;
+                }
+            `, ["getChar()", "z".charCodeAt(0)],
+                ["echo('q')", "q".charCodeAt(0)])
+        });
+
         it('string charAt', () => {
             script(`
                 String s = "hello";
@@ -65,7 +79,7 @@ describe('Matte Strings and Chars', () => {
             `)
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"lastChar()"));
-            assert.equal(res.result.evaluation, "o".charCodeAt(0));
+            assert.equal(res?.result.evaluation, "o".charCodeAt(0));
         })
 
         it('string extension', () => {
@@ -88,7 +102,7 @@ describe('Matte Strings and Chars', () => {
             `, compiler)
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"test()"));
-            assert.equal(res.result.evaluation, 1);
+            assert.equal(res?.result.evaluation, 1);
         })
     })
 })

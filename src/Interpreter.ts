@@ -156,7 +156,11 @@ export class Interpreter {
         this.trace = undefined
     }
 
-    runProgram(program: Program, call?: Expression): InterpreterResult {
+    runProgram(program: Program, call?: Expression): InterpreterResult | undefined {
+        if(program.checkStaticErrors().length > 0) {
+            console.log("Program has errors")
+            return undefined
+        }
         this.clearState()
         this.procedures = program.procedures;
         if (program.block) {

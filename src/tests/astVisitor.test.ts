@@ -33,7 +33,7 @@ import {JavaCompiler} from "../antlr2ast";
 describe("ASTVisitor", () => {
     it("sets parent links while translating source into an AST", () => {
         const program = compileAssert("int sum(int value) { return value + 1; }");
-        const procedure = program.procedures[0];
+        const procedure = program.findProcedure("sum") as Procedure
         const parameter = procedure.parameters[0];
         const body = procedure.body!;
         const statement = body.statements[0] as ReturnStatement;

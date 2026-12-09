@@ -52,8 +52,8 @@ describe('Matte Interpreter Test Parsing', () => {
                 return n + 1;
             }
             `)
-            const res = new JavaCompiler().compileCall(compilation, "g(2)");
-            assert.equal(res?.type, StaticErrorType.SyntaxError)
+            const res = new JavaCompiler().compileCall(compilation, "g(2)asd");
+            assert.equal(res?.type, StaticErrorType.ExtraneousInput)
         })
 
         it('wrong args call', () => {
@@ -62,7 +62,7 @@ describe('Matte Interpreter Test Parsing', () => {
                 return n + 1;
             }
             `)
-            const res = new JavaCompiler().compileCall(compilation, "g(2)");
+            const res = new JavaCompiler().compileCall(compilation, "f(2,1)");
             assert.equal(res?.type, StaticErrorType.NumberArgumentsMismatch)
         })
 

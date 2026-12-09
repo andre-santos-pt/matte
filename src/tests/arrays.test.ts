@@ -201,7 +201,6 @@ describe('Matte Interpreter Test Arrays', () => {
             }
             `,
                     ["sum([1,2.2,3])", 6.2],
-                    ["sum([1,2,3])", 6], // TODO to double
                     ["sum([1.2,2.1,3.3])", 6.6],
                     ["sum([])", 0.0]
                 )

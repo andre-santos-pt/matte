@@ -69,7 +69,7 @@ describe('Matte Interpreter Test Extensions', () => {
             `, compiler)
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
-            assert.equal(res.result.evaluation, 2);
+            assert.equal(res?.result.evaluation, 2);
         })
 
 
@@ -107,11 +107,10 @@ describe('Matte Interpreter Test Extensions', () => {
                     return len;
                 }
             `
-
-            const program = compiler.compile(src).program as Program
+            const program = compileAssert(src, compiler)
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
-            assert.equal(res.result.evaluation, 2);
+            assert.equal(res?.result.evaluation, 2);
         })
     })
 })

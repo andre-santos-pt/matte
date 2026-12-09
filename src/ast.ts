@@ -130,7 +130,7 @@ export function typeName(type?: Type): string | undefined {
     else if (type instanceof ArrayType)
         return typeName(type.componentType as Type) + "[]"
     else
-        return undefined
+        return type.toString()
 }
 
 export function isPrimitiveType(type: Type | undefined) {
@@ -244,6 +244,11 @@ export class Program extends ASTNode {
         this.accept(new VisitAll())
         return errors
     }
+
+    findProcedure(name: string, instance: boolean = false, paramTypes?: Type[]) {
+        return this.procedures.find(p => p.name == name && p.instance == instance && (paramTypes ? p.compatibleArgTypes(paramTypes) : true))
+
+    }
 }
 
 export class Procedure extends ASTNode {
@@ -269,6 +274,15 @@ export class Procedure extends ASTNode {
         this.body = body;
     }
 
+    compatibleArgTypes(argTypes: Type[]): boolean {
+        if(this.parameters.length != argTypes.length)
+            return false
+
+        for(let i = 0; i < this.parameters.length; i++)
+            if(!typeCompatibleWith(argTypes[i], this.parameters[i]))
+                return false
+        return true
+    }
 
     validate(errors: StaticError[]) {
         function alwaysReturns(statement: Statement): boolean {
@@ -398,7 +412,7 @@ export class Declaration extends Statement {
         if (this.initializer && this.initializer.type && !typeCompatibleWith(this.initializer.type, this.type))
             errors.push(
                 {
-                    message: "Incompatible type: expected " + markType(this.type) + " (not " + markType(this.initializer.type) + ")",
+                    message: "Expected " + markType(this.type) + " (" + mark(this.initializer.range?.text ?? "") + " has type " + markType(this.initializer.type) + ")",
                     type: StaticErrorType.TypeMismatch,
                     range: this.initializer.range as Range,
                     detail: {
@@ -424,7 +438,7 @@ export class Assignment extends Statement {
     validate(errors: StaticError[]) {
         if (this.expression.type && !typeCompatibleWith(this.expression.type, this.variable.type))
             errors.push({
-                message: "Expected expression of type " + markType(this.variable.type) + " (not " + markType(this.expression.type) + ")",
+                message: "Expected " + markType(this.variable.type) + " (" + this.expression.range?.text + " has type " + markType(this.expression.type) + ")",
                 type: StaticErrorType.TypeMismatch,
                 range: this.expression.range as Range,
                 detail: {
@@ -706,7 +720,9 @@ export class UnaryExpression extends Expression {
     expression: Expression;
 
     constructor(range: Range, operator: string, expression: Expression) {
-        super(range, expression.type);
+        const type = operator == "-" && isNumberType(expression.type) ? expression.type :
+            operator == "!" && expression.type == PrimitiveType.BOOLEAN ? PrimitiveType.BOOLEAN : undefined
+        super(range, type);
         this.operator = operator;
         this.expression = expression;
     }
@@ -763,7 +779,7 @@ export abstract class BinaryExpression extends Expression {
     left: Expression;
     right: Expression;
 
-    protected constructor(range: Range, operator: string, left: Expression, right: Expression, type: Type) {
+    protected constructor(range: Range, operator: string, left: Expression, right: Expression, type?: Type) {
         super(range, type);
         this.operator = operator;
         this.left = left;
@@ -887,7 +903,9 @@ export class ArrayLengthExpression extends Expression {
 
 export class ArithmeticExpression extends BinaryExpression {
     constructor(range: Range, operator: string, left: Expression, right: Expression) {
-        const type = left.type == PrimitiveType.DOUBLE || right.type == PrimitiveType.DOUBLE ? PrimitiveType.DOUBLE : PrimitiveType.INT
+        const type =
+            !isNumberType(left.type) || !isNumberType(right.type) ? undefined :
+                (left.type == PrimitiveType.DOUBLE || right.type == PrimitiveType.DOUBLE ? PrimitiveType.DOUBLE : PrimitiveType.INT)
         super(range, operator, left, right, type)
     }
 

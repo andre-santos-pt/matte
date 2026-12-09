@@ -11,18 +11,6 @@ describe('Matte Interpreter Types', () => {
             `)
         });
 
-        it('char primitive and literals', () => {
-            cases(`
-                char getChar() {
-                    char first = 'a';
-                    char[] letters = {'b', 'c'};
-                    return 'z';
-                }
-                char echo(char value) {
-                    return value;
-                }
-            `, ["getChar()", "z"], ["echo('q')", "q"])
-        });
 
         it('rejects assigning char to String', () => {
             compilationError("String text = 'a';", StaticErrorType.TypeMismatch)
@@ -78,6 +66,13 @@ describe('Matte Interpreter Types', () => {
             compilationError(`
         int i = 10;
         i = 1.2;
+        `, StaticErrorType.TypeMismatch
+            )
+        });
+
+        it('arithmetic exp type', () => {
+            const err = compilationError(`
+        int i = 10 + true;
         `, StaticErrorType.TypeMismatch
             )
         });
@@ -158,7 +153,8 @@ describe('Matte Interpreter Types', () => {
                 void f() {
                    
                 }`)
-            assert.equal(p?.procedures[0].returnType, PrimitiveType.VOID)
+            const proc = p.findProcedure("f")
+            assert.equal(proc?.returnType, PrimitiveType.VOID)
         })
 
         it('array return', () => {
@@ -166,7 +162,8 @@ describe('Matte Interpreter Types', () => {
                 int[] f() {
                    return null;
                 }`)
-            assert.deepEqual(p?.procedures[0].returnType, new ArrayType(PrimitiveType.INT))
+            const proc = p.findProcedure("f")
+            assert.deepEqual(proc?.returnType, new ArrayType(PrimitiveType.INT))
         })
 
         it('non-void function missing return', () => {
@@ -204,11 +201,7 @@ describe('Matte Interpreter Types', () => {
             }`
 
             cases(src, ["f()", undefined])
-
         })
-
-
-
 
     })
 })

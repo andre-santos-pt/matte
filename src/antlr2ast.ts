@@ -159,7 +159,7 @@ export class JavaCompiler implements Compiler {
 
     compileCall(program: Program, call: string): Expression | StaticError {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
-        let callCtx = parser.expLiteral() as ExpLiteralContext
+        let callCtx = parser.expCall()
         if(errorListener.errors.length > 0) {
             const err = errorListener.errors[0];
             return new StaticError(
@@ -170,7 +170,7 @@ export class JavaCompiler implements Compiler {
             )
         }
         try {
-            const callExp = handleExpLiteral(program, callCtx)
+            const callExp = handleExpLiteral(program, callCtx.expLiteral())
             if (callExp instanceof CallExpression || callExp instanceof NewObjectExpression)
                 return callExp
             else
@@ -485,7 +485,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             for (let i = 0; i < ctx.getChildCount(); i++) {
                 if (ctx.getChild(i) instanceof MethodContext) {
                     const c = ctx.getChild(i) as MethodContext
-                    const proc = this.program.procedures.find(p => p.name == c._id.text)
+                    const proc = this.program.findProcedure(c._id.text, false)
                     if (!proc) {
                         this.errors.push({
                             type: StaticErrorType.MethodNotFound,
@@ -1122,7 +1122,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         if (!proc) {
             const possible = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type)
             this.errors.push({
-                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`, // TODO type name blank for String
+                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(callCtx._id),
                 detail: {
@@ -1168,7 +1168,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     }
 
     private handleCall(ctx: CallContext) {
-        const proc = this.program.procedures.find(p => p.name == ctx._id.text)
+        const proc = this.program.findProcedure(ctx._id.text, false)
         let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
         if (!proc) {
             this.errors.push({
@@ -1290,7 +1290,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             ctx._elements?.expLiteral_list()?.map(e => handleExpLiteral(program, e)) ?? []
         )
     } else if (ctx instanceof CallLiteralContext) {
-        const proc = program.procedures.find(p => p.name == ctx._id.text)
+        const proc = program.findProcedure(ctx._id.text, false)
         if (proc) {
             let args = ctx._args ? ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a)) : []
             const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)

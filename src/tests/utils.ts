@@ -31,8 +31,8 @@ export function runtimeError(code: string, expected: RuntimeErrorType, call?: st
     const program = compileAssert(code)
     const callExp = call ? new JavaCompiler().compileCall(program, call) as CallExpression : undefined;
     const result = interpreter.runProgram(program, callExp)
-    assert.equal(result.runtimeError?.type, expected);
-    if(result.trace)
+    assert.equal(result?.runtimeError?.type, expected);
+    if(result?.trace)
         assert.equal(lastTrace(result.trace).error?.type, expected);
 }
 
@@ -41,7 +41,7 @@ export function script(code: string, cases: Map<string, any>): Program | undefin
     const interpreter = new Interpreter();
     let result = interpreter.runProgram(program);
 
-    if(!result.trace)
+    if(!result?.trace)
         assert.fail(`No trace`)
     if (lastTrace(result.trace)?.error)
         assert.fail(lastTrace(result.trace)?.error?.message)
@@ -72,9 +72,10 @@ export function cases(code: string, ...tests: [string, any][]) {
     tests.forEach(t => {
         const call = new JavaCompiler().compileCall(program, t[0]) as CallExpression
         const result = interpreter.runProgram(program, call);
-        if(result.runtimeError)
+        if(result?.runtimeError)
             assert.fail(`Runtime error ${result.runtimeError.message}`)
-        const ev = result.result?.evaluation && typeof result.result.evaluation === "object" && !Array.isArray(result.result.evaluation) ? unwrapEvaluations(result.result.evaluation) : result.result.evaluation;
+        const ev = result?.result?.evaluation && typeof result.result.evaluation === "object" &&
+            !Array.isArray(result.result.evaluation) ? unwrapEvaluations(result.result.evaluation) : result?.result.evaluation;
         assert.deepStrictEqual(ev, t[1], t[0]);
     })
 }
@@ -105,7 +106,7 @@ export function assertCompileRun(code: string, call?: string, interpreter: Inter
     const program = compileAssert(code)
     const callExp = call ? assertCompileCall(program, call) : undefined
     const res = interpreter.runProgram(program, callExp)
-    assert.equal(res.runtimeError, undefined)
+    assert.equal(res?.runtimeError, undefined)
     return res
 }
 

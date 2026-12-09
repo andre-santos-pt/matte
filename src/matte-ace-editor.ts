@@ -664,8 +664,10 @@ export default class MatteAceEditor {
                 this.afterRunListeners.forEach(l => l(undefined));
             } else {
                 const result = this.createInterpreter().runProgram(this.compilation?.program, callExp)
-                this.result = result;
-                this.afterRunListeners.forEach(l => l(result));
+                if(result) {
+                    this.result = result;
+                    this.afterRunListeners.forEach(l => l(result));
+                }
             }
         }
     }

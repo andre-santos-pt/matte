@@ -401,7 +401,7 @@ describe('Matte Interpreter Test Script', () => {
                 `)
 
             const res = new Interpreter().runProgram(program);
-            assert.notEqual(res.trace, undefined)
+            assert.notEqual(res?.trace, undefined)
         });
 
         it('no tracing script', () => {
@@ -412,7 +412,7 @@ describe('Matte Interpreter Test Script', () => {
                     x += 10;
                     x += 20;
                     `, undefined, interpreter)
-            assert.equal(res.trace, undefined)
+            assert.equal(res?.trace, undefined)
         });
 
         it('no tracing function', () => {
@@ -423,7 +423,7 @@ describe('Matte Interpreter Test Script', () => {
                     int x = n + 1;
                     return x;
                 }`, "classify(3)", interpreter)
-            assert.equal(res.trace, undefined)
+            assert.equal(res?.trace, undefined)
         });
 
 
