@@ -1611,6 +1611,12 @@ function addStringExtensions(compiler: Compiler) {
             materialization: undefined
         }
     }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
+        return {
+            evaluation: args[0].evaluation === "",
+            materialization: undefined
+        }
+    }, true))
     compiler.addExtensionProcedure(new ExtensionProcedure("charAt", [PrimitiveType.STRING, PrimitiveType.INT], PrimitiveType.CHAR, args => {
         return {
             evaluation: args[0].evaluation.charCodeAt(args[1].evaluation),

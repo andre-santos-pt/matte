@@ -36,15 +36,45 @@ export function runtimeError(code: string, expected: RuntimeErrorType, call?: st
         assert.equal(lastTrace(result.trace).error?.type, expected);
 }
 
+export function script(code: string, cases: Map<string, any>): Program | undefined {
+    const program = compileAssert(code)
+    const interpreter = new Interpreter();
+    let result = interpreter.runProgram(program);
+
+    if(!result.trace)
+        assert.fail(`No trace`)
+    if (lastTrace(result.trace)?.error)
+        assert.fail(lastTrace(result.trace)?.error?.message)
+    else {
+        const mapToObj = (m:Map<any, any>) =>
+            Object.fromEntries([...m.entries()]);
+
+        const evaluationMap = new Map([...lastTrace(result.trace).stack.variables].map(
+            ([name, variable]) => [name, variable.evaluation]
+        ))
+        const actual = JSON.parse(JSON.stringify(mapToObj(evaluationMap)))
+        const expected = JSON.parse(JSON.stringify(mapToObj(cases)))
+        try {
+            assert.deepStrictEqual(actual, expected, evaluationMap.toString());
+        } catch (returnObj) {
+            console.table(evaluationMap);
+            throw returnObj
+        }
+    }
+    return program
+}
+
 export function cases(code: string, ...tests: [string, any][]) {
     const program = compileAssert(code)
+    if(program.block)
+        assert.fail("Program should not have a block, only functions")
     const interpreter = new Interpreter();
     tests.forEach(t => {
         const call = new JavaCompiler().compileCall(program, t[0]) as CallExpression
         const result = interpreter.runProgram(program, call);
         if(result.runtimeError)
             assert.fail(`Runtime error ${result.runtimeError.message}`)
-        const ev = result.result.evaluation && typeof result.result.evaluation === "object" && !Array.isArray(result.result.evaluation) ? unwrapEvaluations(result.result.evaluation) : result.result.evaluation;
+        const ev = result.result?.evaluation && typeof result.result.evaluation === "object" && !Array.isArray(result.result.evaluation) ? unwrapEvaluations(result.result.evaluation) : result.result.evaluation;
         assert.deepStrictEqual(ev, t[1], t[0]);
     })
 }
@@ -91,30 +121,3 @@ export function assertCompileError(code: string, errorType: StaticErrorType) {
 }
 
 
-export function script(code: string, cases: Map<string, any>): Program | undefined {
-    const program = compileAssert(code)
-    const interpreter = new Interpreter();
-    let result = interpreter.runProgram(program);
-
-    if(!result.trace)
-        assert.fail(`No trace`)
-    if (lastTrace(result.trace)?.error)
-        assert.fail(lastTrace(result.trace)?.error?.message)
-    else {
-        const mapToObj = (m:Map<any, any>) =>
-            Object.fromEntries([...m.entries()]);
-
-        const evaluationMap = new Map([...lastTrace(result.trace).stack.variables].map(
-            ([name, variable]) => [name, variable.evaluation]
-        ))
-        const actual = JSON.parse(JSON.stringify(mapToObj(evaluationMap)))
-        const expected = JSON.parse(JSON.stringify(mapToObj(cases)))
-        try {
-            assert.deepStrictEqual(actual, expected, evaluationMap.toString());
-        } catch (returnObj) {
-            console.table(evaluationMap);
-            throw returnObj
-        }
-    }
-    return program
-}

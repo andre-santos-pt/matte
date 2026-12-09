@@ -1,0 +1,87 @@
+import {
+    assertCompileCall,
+    assertCompileRun,
+    cases,
+    compilationError,
+    compileAssert, script
+} from "./utils";
+import assert from "assert";
+import {ExtensionProcedure, PrimitiveType, StaticErrorType} from "../ast";
+import {Interpreter} from "../Interpreter";
+import {JavaCompiler} from "../antlr2ast";
+
+describe('Matte Strings and Chars', () => {
+    describe('String', () => {
+        it('char', () => {
+            script(`
+        char c = 'a';
+        `, new Map()
+                .set("c", "a".charCodeAt(0))
+            )
+        });
+
+
+        it('string charAt', () => {
+            script(`
+                String s = "hello";
+                char first = s.charAt(0);
+                char last = s.charAt(s.length() - 1);
+            `,
+                new Map()
+                    .set("s", "hello")
+                    .set("first", "h".charCodeAt(0))
+                    .set("last", "o".charCodeAt(0))
+            );
+        });
+
+        it('string', () => {
+            script(`
+        String hello = "ola";
+        String helloExc = hello + "!";
+        `, new Map()
+                .set("hello", "ola")
+                .set("helloExc", "ola!")
+            )
+        });
+
+
+        it('string default extensions', () => {
+            const program = compileAssert(`
+                char lastChar() {
+                    String str = "hello";
+                    str = str.concat(" world");
+                    String sub = str.substring(0, 5);
+                    int len = sub.length();
+                    char ch = sub.charAt(len - 1);
+                    return ch;
+                }
+            `)
+            const interpreter = new Interpreter();
+            let res = interpreter.runProgram(program, assertCompileCall(program,"lastChar()"));
+            assert.equal(res.result.evaluation, "o".charCodeAt(0));
+        })
+
+        it('string extension', () => {
+            const compiler = new JavaCompiler()
+            compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
+                return {
+                    evaluation: args[0].evaluation === "",
+                    materialization: `'${args[0].evaluation === ""}'`
+                }
+            }, true))
+            const program = compileAssert(`
+                int test() {
+                    String str = "";
+                    if(str.isEmpty()) {
+                        return 1;
+                    } else {
+                        return 0;
+                    }
+                }
+            `, compiler)
+            const interpreter = new Interpreter();
+            let res = interpreter.runProgram(program, assertCompileCall(program,"test()"));
+            assert.equal(res.result.evaluation, 1);
+        })
+    })
+})
