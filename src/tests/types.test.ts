@@ -21,7 +21,7 @@ describe('Matte Interpreter Types', () => {
             compilationError(`
         int i = 10;
         int j = i + true;
-        `, StaticErrorType.TypeMismatch
+        `, StaticErrorType.IncompatibleType
             )
         });
 
@@ -59,7 +59,7 @@ describe('Matte Interpreter Types', () => {
         });
 
         it('int cast rejects non-numeric expressions', () => {
-            compilationError('int value = (int) true;', StaticErrorType.TypeMismatch)
+            compilationError('int value = (int) true;', StaticErrorType.IncompatibleType)
         });
 
         it('mismatch var', () => {
@@ -73,7 +73,7 @@ describe('Matte Interpreter Types', () => {
         it('arithmetic exp type', () => {
             const err = compilationError(`
         int i = 10 + true;
-        `, StaticErrorType.TypeMismatch
+        `, StaticErrorType.IncompatibleType
             )
         });
 
@@ -81,7 +81,7 @@ describe('Matte Interpreter Types', () => {
             compilationError(`
         int i = 10;
         boolean j = !i;
-        `, StaticErrorType.TypeMismatch
+        `, StaticErrorType.IncompatibleType
             )
         });
 

@@ -29,6 +29,7 @@ export enum StaticErrorType {
     DuplicateVariable = "DUP_VAR",
     TypeNotFound = "TYPE_NOT_FOUND",
     TypeMismatch = "TYPE_MISMATCH",
+    IncompatibleType = "INCOMPATIBLE_TYPE",
     MethodNotFound = "METHOD_NOT_FOUND",
     MissingReturn = "MISSING_RETURN",
     ImmutableVariable = "IMMUTABLE_VAR",
@@ -187,6 +188,27 @@ export class ArrayType {
     }
 }
 
+function checkTypeMismatch(errors: StaticError[], range: Range, expectedType: Type | undefined, expression: Expression, ...relatedRanges:(Range|undefined)[]): boolean {
+    if(!typeCompatibleWith(expression.type, expectedType)) {
+        const related = relatedRanges.filter(r => r !== undefined)
+        if(expression instanceof Variable && expression.declaration.range)
+            related.push(expression.declaration.range)
+        errors.push({
+            type: StaticErrorType.TypeMismatch,
+            range,
+            message: `Expected ${markType(expectedType)}`,
+            detail: {
+                expected: expectedType?.toString(),
+                found: expression.type?.toString(),
+                related,
+                hint: expression.type ? `${mark(expression.range?.text ?? "")} has type ${markType(expression.type)}` : undefined
+            }
+        })
+        return true
+    }
+    return false
+}
+
 export abstract class ASTNode {
     range?: Range;
     parent?: ASTNode;
@@ -256,7 +278,7 @@ export class Procedure extends ASTNode {
     nameRange: Range | undefined;
     parameters: Declaration[];
     instance: boolean;
-    returnType?: Type;
+    returnType?: Type; // TODO not optional
     returnTypeRange?: Range;
     body?: BlockStatement;
     foreignCode ?: (...args: any[]) => ExpressionEval
@@ -333,16 +355,12 @@ export class Procedure extends ASTNode {
                                 related: [procedure.returnTypeRange]
                             }
                         })
-                    else if (!typeCompatibleWith((statement.expression as Expression).type, procedure.returnType)) {
-                        errors.push({
-                            type: StaticErrorType.TypeMismatch,
-                            range: statement.expression.range as Range,
-                            message: `Expected value of type ${markType(procedure.returnType)} (not ${markType(statement.expression?.type)})`,
-                            detail: {
-                                related: [procedure.returnTypeRange]
-                            }
-                        })
-                    }
+                    else
+                        checkTypeMismatch(errors,
+                            statement.expression.range as Range,
+                            procedure.returnType,
+                            statement.expression as Expression,
+                            procedure.returnTypeRange)
                 }
             } else if (statement instanceof BlockStatement) {
                 statement.statements.forEach(s => checkReturnsAux(s, procedure));
@@ -409,19 +427,8 @@ export class Declaration extends Statement {
     }
 
     validate(errors: StaticError[]) {
-        if (this.initializer && this.initializer.type && !typeCompatibleWith(this.initializer.type, this.type))
-            errors.push(
-                {
-                    message: "Expected " + markType(this.type) + " (" + mark(this.initializer.range?.text ?? "") + " has type " + markType(this.initializer.type) + ")",
-                    type: StaticErrorType.TypeMismatch,
-                    range: this.initializer.range as Range,
-                    detail: {
-                        related: [this.typeRange],
-                        expected: this.type?.toString(),
-                        found: this.initializer.type.toString()
-                    }
-                }
-            )
+        if(this.initializer && this.initializer.type)
+            checkTypeMismatch(errors, this.initializer.range as Range, this.type, this.initializer, this.typeRange)
     }
 }
 
@@ -436,15 +443,7 @@ export class Assignment extends Statement {
     }
 
     validate(errors: StaticError[]) {
-        if (this.expression.type && !typeCompatibleWith(this.expression.type, this.variable.type))
-            errors.push({
-                message: "Expected " + markType(this.variable.type) + " (" + this.expression.range?.text + " has type " + markType(this.expression.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.expression.range as Range,
-                detail: {
-                    related: [this.variable.typeRange],
-                }
-            })
+        checkTypeMismatch(errors, this.expression.range as Range, this.variable.type, this.expression, this.variable.typeRange)
     }
 }
 
@@ -464,30 +463,20 @@ export class ArrayAssignment extends Statement {
         if (!(this.target.type instanceof ArrayType))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.target.range as Range,
                 detail: this.target instanceof Variable ? {
                     related: [this.target.declaration.typeRange]
                 } : undefined
             })
 
-        if (this.index.type != PrimitiveType.INT)
-            errors.push({
-                message: "The index must be given by an integer (not " + markType(this.index.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.index.range as Range
-            })
+        checkTypeMismatch(errors, this.index.range as Range, PrimitiveType.INT, this.index)
 
-        if (this.target.type instanceof ArrayType &&
-            !typeCompatibleWith(this.expression.type, this.target.type.componentType))
-            errors.push({
-                message: "Cannot assign a value of type " + markType(this.expression.type) + " to an array holding " + markType(this.target.type.componentType) + " values",
-                type: StaticErrorType.TypeMismatch,
-                range: this.expression.range as Range,
-                detail: this.target instanceof Variable ? {
-                    related: [this.target.declaration.typeRange]
-                } : undefined
-            })
+        if (this.target.type instanceof ArrayType) {
+            const related = this.target instanceof Variable ?
+                   [this.target.declaration.typeRange] : []
+            checkTypeMismatch(errors, this.expression.range as Range, this.target.type.componentType, this.expression, ...related)
+        }
     }
 }
 
@@ -515,12 +504,7 @@ export class IfStatement extends Statement {
     }
 
     validate(errors: StaticError[]) {
-        if (this.guard.type !== PrimitiveType.BOOLEAN)
-            errors.push({
-                message: "Expected boolean expression (not " + markType(this.guard.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.guard.range as Range
-            })
+        checkTypeMismatch(errors, this.guard.range as Range, PrimitiveType.BOOLEAN, this.guard)
     }
 }
 
@@ -535,12 +519,7 @@ export class WhileStatement extends Statement {
     }
 
     validate(errors: StaticError[]) {
-        if (this.guard.type !== PrimitiveType.BOOLEAN)
-            errors.push({
-                message: "Expected boolean expression (not " + markType(this.guard.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.guard.range as Range
-            })
+        checkTypeMismatch(errors, this.guard.range as Range, PrimitiveType.BOOLEAN, this.guard)
     }
 }
 
@@ -689,24 +668,25 @@ export class ConditionalExpression extends Expression {
     falseCase: Expression;
 
     constructor(range: Range, condition: Expression, trueCase: Expression, falseCase: Expression) {
-        super(range, trueCase.type)
+        super(range, isSameType(trueCase.type, falseCase.type) ? trueCase.type : undefined)
         this.condition = condition
         this.trueCase = trueCase
         this.falseCase = falseCase
     }
 
     validate(errors: StaticError[]) {
-        if (this.condition.type != PrimitiveType.BOOLEAN)
-            errors.push({
-                message: "Boolean expression expected (not " + markType(this.condition.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.condition.range as Range
-            })
+        // if (this.condition.type != PrimitiveType.BOOLEAN)
+        //     errors.push({
+        //         message: "Boolean expression expected (not " + markType(this.condition.type) + ")",
+        //         type: StaticErrorType.TypeMismatch,
+        //         range: this.condition.range as Range
+        //     })
 
-        else if (!isSameType(this.trueCase.type, this.falseCase.type))
+        if (!checkTypeMismatch(errors, this.condition.range as Range, PrimitiveType.BOOLEAN, this.condition) &&
+            !isSameType(this.trueCase.type, this.falseCase.type))
             errors.push({
                 message: "The type of this expression (" + markType(this.falseCase) + ") is not the same as the other alternative expression (" + markType(this.trueCase.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.falseCase.range as Range,
                 detail: {
                     related: this.trueCase.range
@@ -727,21 +707,26 @@ export class UnaryExpression extends Expression {
         this.expression = expression;
     }
 
+    // TODO review detail field
     validate(errors: StaticError[]) {
         if (this.operator == "-" && !isNumberType(this.expression.type))
             errors.push({
                 message: "Unary operator - can only be applied to numeric expressions",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.expression.range as Range,
-                detail: "The expression " + mark(this.expression.range?.text ?? "") + " is of type " + markType(this.expression.type)
+                detail: {
+                    hint: "The expression " + mark(this.expression.range?.text ?? "") + " is of type " + markType(this.expression.type)
+                }
             })
 
         else if (this.operator == "!" && this.expression.type !== PrimitiveType.BOOLEAN)
             errors.push({
                 message: "Unary operator - can only be applied to boolean expressions",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.expression.range as Range,
-                detail: "The expression " + mark(this.expression.range?.text ?? "") + " is of type " + markType(this.expression.type)
+                detail: {
+                    hint: "The expression " + mark(this.expression.range?.text ?? "") + " is of type " + markType(this.expression.type)
+                }
             })
     }
 
@@ -764,7 +749,7 @@ export class CastExpression extends Expression {
         if (!isNumberType(this.expression.type))
             errors.push({
                 message: `${this.castType} cast can only be applied to numeric expressions`,
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.expression.range as Range
             })
     }
@@ -812,7 +797,7 @@ export class ArrayLiteralExpression extends Expression {
         if (this.elements.length != 0 && !commonType)
             errors.push({
                 message: "Expressions do not have a common compatible type",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.range as Range
             })
     }
@@ -856,19 +841,14 @@ export class ArrayElementExpression extends Expression {
         if (!isArrayType(this.target.type))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.target.range as Range,
                 detail: this.target instanceof Variable ? {
                     related: [this.target.declaration.typeRange]
                 } : undefined
             })
 
-        if (this.index.type != PrimitiveType.INT)
-            errors.push({
-                message: "The index must be given by an integer (not " + markType(this.index.type) + ")",
-                type: StaticErrorType.TypeMismatch,
-                range: this.index.range as Range
-            })
+        checkTypeMismatch(errors, this.index.range as Range, PrimitiveType.INT, this.index)
     }
 
     getChildren(): Expression[] {
@@ -888,7 +868,7 @@ export class ArrayLengthExpression extends Expression {
         if (!isArrayType(this.target.type))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.target.range as Range,
                 detail: this.target instanceof Variable ? {
                     related: [this.target.declaration.typeRange]
@@ -919,15 +899,15 @@ export class ArithmeticExpression extends BinaryExpression {
 
         if (!isNumberType(this.left.type))
             errors.push({
-                message: "Number is expected to perform the operation " + mark(this.operator),
-                type: StaticErrorType.TypeMismatch,
+                message: "Number expected in the " + mark(this.operator) + " operation",
+                type: StaticErrorType.IncompatibleType,
                 range: this.left.range as Range
             })
 
         if (!isNumberType(this.right.type))
             errors.push({
-                message: "Number is expected to perform the operation " + mark(this.operator),
-                type: StaticErrorType.TypeMismatch,
+                message: "Number expected in the " + mark(this.operator) + " operation",
+                type: StaticErrorType.IncompatibleType,
                 range: this.right.range as Range
             })
     }
@@ -956,20 +936,20 @@ export class RelationalExpression extends BinaryExpression {
                 if (this.left instanceof NullLiteral && !isReferenceType(this.right.type))
                     errors.push({
                         message: this.right.range?.text + " does not have a reference type",
-                        type: StaticErrorType.TypeMismatch,
+                        type: StaticErrorType.IncompatibleType,
                         range: this.range as Range
                     })
 
                 if (this.right instanceof NullLiteral && !isReferenceType(this.left.type))
                     errors.push({
                         message: this.left.range?.text + " does not have a reference type",
-                        type: StaticErrorType.TypeMismatch,
+                        type: StaticErrorType.IncompatibleType,
                         range: this.range as Range
                     })
             } else if (this.left.type != this.right.type) {
                 errors.push({
-                    message: "Operands have incompatible compatible types; " + this.left.range?.text + " is " + markType(this.left.type) + " and " + this.right.range?.text + " is " + markType(this.right.type),
-                    type: StaticErrorType.TypeMismatch,
+                    message: "Operands have incompatible types; " + this.left.range?.text + " is " + markType(this.left.type) + " and " + this.right.range?.text + " is " + markType(this.right.type),
+                    type: StaticErrorType.IncompatibleType,
                     range: this.range as Range
                 })
             }
@@ -979,14 +959,14 @@ export class RelationalExpression extends BinaryExpression {
             if (!isNumberType(this.left.type))
                 errors.push({
                     message: "Number is expected to perform the comparison " + mark(this.operator),
-                    type: StaticErrorType.TypeMismatch,
+                    type: StaticErrorType.IncompatibleType,
                     range: this.left.range as Range
                 })
 
             if (!isNumberType(this.right.type))
                 errors.push({
                     message: "Number is expected to perform the comparison " + mark(this.operator),
-                    type: StaticErrorType.TypeMismatch,
+                    type: StaticErrorType.IncompatibleType,
                     range: this.right.range as Range
                 })
         }
@@ -1012,15 +992,15 @@ export class LogicalExpression extends BinaryExpression {
 
         if (!isBooleanType(this.left.type))
             errors.push({
-                message: "Boolean expression expected (not " + markType(this.left.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                message: "Boolean expected (not " + markType(this.left.type) + ")",
+                type: StaticErrorType.IncompatibleType,
                 range: this.left.range as Range
             })
 
         if (!isBooleanType(this.right.type))
             errors.push({
-                message: "Boolean expression expected (not " + markType(this.right.type) + ")",
-                type: StaticErrorType.TypeMismatch,
+                message: "Boolean expected (not " + markType(this.right.type) + ")",
+                type: StaticErrorType.IncompatibleType,
                 range: this.right.range as Range
             })
     }
@@ -1076,7 +1056,7 @@ export class NewObjectExpression extends Expression {
         if (!(this.type instanceof TypeDeclaration))
             errors.push({
                 message: "Not an object type",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: this.range as Range
             })
     }
@@ -1120,7 +1100,7 @@ export class FieldAccessExpression extends Expression {
         if (!FieldAccessExpression.isFieldTarget(this.target)) {
             errors.push({
                 message: "Invalid expression for field access",
-                type: StaticErrorType.TypeMismatch,
+                type: StaticErrorType.IncompatibleType,
                 range: (this.target as Expression).range as Range
             })
             return
