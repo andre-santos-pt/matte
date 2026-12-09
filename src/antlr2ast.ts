@@ -1,4 +1,5 @@
 import JavaGrammarParser, {
+    AndExprContext,
     ArrayAllocExprContext,
     ArrayAssignmentContext,
     ArrayExprContext,
@@ -7,7 +8,6 @@ import JavaGrammarParser, {
     AssertStmtContext,
     AssignmentContext,
     BinaryOpAddContext,
-    BinaryOpLogContext,
     BinaryOpMulContext,
     BinaryOpRelContext,
     BlockStmtContext,
@@ -45,6 +45,7 @@ import JavaGrammarParser, {
     NullExprContext,
     NullLiteralContext,
     ObjectAllocExprContext,
+    OrExprContext,
     RecordContext,
     ReturnContext,
     ScriptContext,
@@ -1027,10 +1028,18 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 this.expToAST(ctx._right)
             );
 
-        else if (ctx instanceof BinaryOpLogContext)
+        else if (ctx instanceof AndExprContext)
             return new LogicalExpression(
                 this.rangeContext(ctx),
-                ctx.bopLog().getText(),
+                "&&",
+                this.expToAST(ctx._left),
+                this.expToAST(ctx._right)
+            )
+
+        else if (ctx instanceof OrExprContext)
+            return new LogicalExpression(
+                this.rangeContext(ctx),
+                "||",
                 this.expToAST(ctx._left),
                 this.expToAST(ctx._right)
             )

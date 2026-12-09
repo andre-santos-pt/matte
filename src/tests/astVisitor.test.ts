@@ -60,6 +60,26 @@ describe("ASTVisitor", () => {
         expect(call.args[0].parent).toBe(call);
     });
 
+    it("parses relational expressions before && and && before ||", () => {
+        const program = compileAssert(`
+            boolean sameSign(int a, int b) {
+                return a < 0 && b < 0 || a > 0 && b > 0;
+            }
+        `);
+        const expression = (program.findProcedure("sameSign")!.body!.statements[0] as ReturnStatement)
+            .expression as LogicalExpression;
+
+        expect(expression.operator).toBe("||");
+        expect(expression.left).toBeInstanceOf(LogicalExpression);
+        expect((expression.left as LogicalExpression).operator).toBe("&&");
+        expect((expression.left as LogicalExpression).left).toBeInstanceOf(RelationalExpression);
+        expect((expression.left as LogicalExpression).right).toBeInstanceOf(RelationalExpression);
+        expect(expression.right).toBeInstanceOf(LogicalExpression);
+        expect((expression.right as LogicalExpression).operator).toBe("&&");
+        expect((expression.right as LogicalExpression).left).toBeInstanceOf(RelationalExpression);
+        expect((expression.right as LogicalExpression).right).toBeInstanceOf(RelationalExpression);
+    });
+
     it("visits while and if statements in a function parsed from source", () => {
         const program = compileAssert(`
             int count(int n) {
