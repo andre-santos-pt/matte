@@ -84,7 +84,7 @@ describe('Matte Strings and Chars', () => {
 
         it('string extension', () => {
             const compiler = new JavaCompiler()
-            compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
+            compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", PrimitiveType.STRING, [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
                 return {
                     evaluation: args[0].evaluation === "",
                     materialization: `'${args[0].evaluation === ""}'`

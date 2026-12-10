@@ -150,6 +150,7 @@ describe("ASTVisitor", () => {
             undefined,
             "readX",
             undefined,
+            undefined,
             false,
             [],
             PrimitiveType.INT,
@@ -214,7 +215,7 @@ describe("ASTVisitor", () => {
                 new ReturnStatement(range, new FieldAccessExpression(range, new Variable(range, new Declaration(range, "values", range, false, new ArrayType(PrimitiveType.INT), range)), "field", range)),
                 new ReturnStatement(range, new NewObjectExpression(range, PrimitiveType.INT, []))
             ]),
-            [new Procedure(range, "instanceMethod", range, true, [])]
+            [new Procedure(range, "instanceMethod", undefined, range, true, [])]
         );
 
         const errors = program.checkStaticErrors();

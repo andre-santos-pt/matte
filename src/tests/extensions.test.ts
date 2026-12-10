@@ -87,7 +87,9 @@ describe('Matte Interpreter Test Extensions', () => {
                     double max = Math.max(-2.2, 4.1);
                     double root = Math.sqrt(9);
                     double absolute = Math.abs(-6.5);
-                    return min + max + root + absolute;
+                    double floored = Math.floor(-6.5);
+                    double powered = Math.pow(2, 3);
+                    return min + max + root + absolute + floored + powered;
                 }
             `
             const program = compileAssert(source)
@@ -95,10 +97,14 @@ describe('Matte Interpreter Test Extensions', () => {
             const integerResult = interpreter.runProgram(program, assertCompileCall(program, "integerMath()"))
             const doubleResult = interpreter.runProgram(program, assertCompileCall(program, "doubleMath()"))
             const negativeRound = interpreter.runProgram(program, assertCompileCall(program, "Math.round(-1.5)"))
+            const randomSpy = jest.spyOn(Math, "random").mockReturnValue(0.25)
+            const randomResult = interpreter.runProgram(program, assertCompileCall(program, "Math.random()"))
+            randomSpy.mockRestore()
 
             assert.equal(integerResult?.result.evaluation, 16)
-            assert.equal(doubleResult?.result.evaluation, 17.1)
+            assert.equal(doubleResult?.result.evaluation, 18.1)
             assert.equal(negativeRound?.result.evaluation, -1)
+            assert.equal(randomResult?.result.evaluation, 0.25)
         })
 
 

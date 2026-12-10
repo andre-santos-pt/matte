@@ -173,7 +173,7 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
                     `${callName}(${args})`
                 );
                 if (compiledCall instanceof StaticError) {
-                    console.log(program)
+                    console.log(exercise.solutions[0])
                     throw new Error(`Test call failed to compile: ${compiledCall.message}`);
                 }
                 expect(compiledCall).toBeInstanceOf(Expression);

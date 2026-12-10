@@ -185,9 +185,8 @@ describe('Matte Interpreter Test Procedure', () => {
     })
 
     describe('Namespace', () => {
-        it('call within module', () => {
-            cases(
-                `
+        cases(
+            `
                 class Util {
                     static int a() {
                         return b();
@@ -203,9 +202,13 @@ describe('Matte Interpreter Test Procedure', () => {
                     }
                 }
             `,
-                ["Util.a()", 7],
-                ["Util.c(7)", 14]
-            )
+            ["a()", 7],
+            ["Util.a()", 7],
+            ["Util.c(7)", 14],
+
+           // ["c(7)", 14]
+        )
+        it('call within module', () => {
         })
         it('call with namespace', () => {
             cases(

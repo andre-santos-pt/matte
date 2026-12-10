@@ -269,12 +269,21 @@ export class Program extends ASTNode {
         return errors
     }
 
-    findProcedure(name: string, namespace: string | undefined, instance: boolean = false, paramTypes?: (Type | undefined)[]) {
+    findProcedure(name: string, namespace: string | undefined = undefined, instance: boolean = false, paramTypes?: (Type | undefined)[]) {
         return this.procedures.find(p => p.name == name && p.namespace == namespace && p.instance == instance && (paramTypes ? p.compatibleArgTypes(paramTypes) : true))
     }
 
     namespaceExists(namespace: string): boolean {
         return this.procedures.find(p => p.namespace == namespace) != undefined
+    }
+
+    getNamespaces(): string[] {
+        const namespaces = new Set<string>()
+        this.procedures.forEach(p => {
+            if(p.namespace && !p.isExtension())
+                namespaces.add(p.namespace)
+        })
+        return Array.from(namespaces)
     }
 }
 
@@ -380,6 +389,10 @@ export class Procedure extends ASTNode {
 
         if (this.body && this.returnType)
             checkReturnsAux(this.body, this);
+    }
+
+    isExtension(): boolean {
+        return this.foreignCode != undefined
     }
 
 }

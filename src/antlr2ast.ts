@@ -511,12 +511,6 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                         message: `No method named ${mark(c._id.text)} found`,
                     })
             }
-
-            // const classStaticMethods = ctx.children
-            //     ?.filter(c => c instanceof ClassContext)
-            //     .flatMap(c => c.member_list().filter(m => m.method() && m.method().STATIC()).map(m => m.method())) ?? []
-
-
             typeMap.forEach(tm => {
                 this.typeContext = tm[0]
                 tm[1].forEach(m => {
@@ -534,20 +528,6 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 })
                 this.typeContext = undefined
             })
-
-            // for (let i = 0; i < classStaticMethods.length; i++) {
-            //     const c = classStaticMethods[i]
-            //     const proc = this.program.findProcedure(c._id.text, ((c.parentCtx as MethodContext).parentCtx as ClassContext)._id.text, false)
-            //     if (!proc) {
-            //         this.errors.push({
-            //             type: StaticErrorType.MethodNotFound,
-            //             range: this.rangeToken(c._id),
-            //             message: `No method named ${mark(c._id.text)} found in class ${(c.parentCtx as ClassContext)._id.text}`,
-            //         })
-            //         continue
-            //     }
-            //     proc.body = this.visitMethod(c)
-            // }
         }
     }
 
@@ -1423,7 +1403,12 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             ctx._elements?.expLiteral_list()?.map(e => handleExpLiteral(program, e)) ?? []
         )
     } else if (ctx instanceof CallLiteralContext) {
-        const proc = program.findProcedure(ctx._id.text, undefined, false)
+        let proc = program.findProcedure(ctx._id.text, undefined, false)
+
+        const namespaces = program.getNamespaces()
+        if(!proc && namespaces.length == 1)
+            proc = program.findProcedure(ctx._id.text, namespaces[0], false)
+
         if (proc) {
             let args = ctx._args ? ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a)) : []
             const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)
@@ -1437,7 +1422,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
                 false
             )
         } else {
-            const possible = program.procedures.filter(p => !p.instance)
+            const possible = program.procedures.filter(p => !p.instance && p.isExtension())
             throw {
                 message: `No method named ${mark(ctx._id.text)} found`,
                 type: StaticErrorType.MethodNotFound,
@@ -1815,6 +1800,18 @@ function addMathExtensions(compiler: Compiler) {
     })))
     compiler.addExtensionProcedure(new ExtensionProcedure("sqrt", "Math", [PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
         evaluation: Math.sqrt(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("floor", "Math", [PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.floor(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("pow", "Math", [PrimitiveType.DOUBLE, PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.pow(args[0].evaluation, args[1].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("random", "Math", [], PrimitiveType.DOUBLE, () => ({
+        evaluation: Math.random(),
         materialization: undefined
     })))
     compiler.addExtensionProcedure(new ExtensionProcedure("round", "Math", [PrimitiveType.DOUBLE], PrimitiveType.INT, args => ({
