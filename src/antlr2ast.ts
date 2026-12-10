@@ -1009,7 +1009,8 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         } else if (ctx instanceof CastExprContext) {
             return new CastExpression(
                 this.rangeContext(ctx),
-                ctx._castType.text == "int" ? PrimitiveType.INT : PrimitiveType.DOUBLE,
+                ctx._castType.text == "int" ? PrimitiveType.INT :
+                    ctx._castType.text == "char" ? PrimitiveType.CHAR : PrimitiveType.DOUBLE,
                 this.expToAST(ctx._target)
             )
         } else if (ctx instanceof IdExprContext) {

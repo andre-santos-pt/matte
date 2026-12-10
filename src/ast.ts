@@ -141,7 +141,7 @@ export function isPrimitiveType(type: Type | undefined) {
 }
 
 export function isNumberType(type?: Type) {
-    return type == PrimitiveType.INT || type == PrimitiveType.DOUBLE
+    return type == PrimitiveType.INT || type == PrimitiveType.DOUBLE || type == PrimitiveType.CHAR
 }
 
 export function isBooleanType(type?: Type) {
@@ -735,7 +735,8 @@ export class UnaryExpression extends Expression {
     expression: Expression;
 
     constructor(range: Range, operator: string, expression: Expression) {
-        const type = operator == "-" && isNumberType(expression.type) ? expression.type :
+        const type = operator == "-" && isNumberType(expression.type) ?
+            (expression.type == PrimitiveType.CHAR ? PrimitiveType.INT : expression.type) :
             operator == "!" && expression.type == PrimitiveType.BOOLEAN ? PrimitiveType.BOOLEAN : undefined
         super(range, type);
         this.operator = operator;
@@ -771,10 +772,10 @@ export class UnaryExpression extends Expression {
 }
 
 export class CastExpression extends Expression {
-    castType: PrimitiveType.INT | PrimitiveType.DOUBLE;
+    castType: PrimitiveType.INT | PrimitiveType.DOUBLE | PrimitiveType.CHAR;
     expression: Expression;
 
-    constructor(range: Range, castType: PrimitiveType.INT | PrimitiveType.DOUBLE, expression: Expression) {
+    constructor(range: Range, castType: PrimitiveType.INT | PrimitiveType.DOUBLE | PrimitiveType.CHAR, expression: Expression) {
         super(range, castType);
         this.castType = castType;
         this.expression = expression;

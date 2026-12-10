@@ -20,7 +20,7 @@ params: param (COMMA param)*;
 
 param: type id=ID;
 
-type: id=(ID|INT_TYPE|DOUBLE_TYPE) arrayDim*;
+type: id=(ID|INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) arrayDim*;
 
 arrayDim: LBRACK RBRACK;
 
@@ -71,13 +71,13 @@ arrayLiteral: LCURLY (arrayLiteralElement (COMMA arrayLiteralElement)*)? RCURLY;
 arrayLiteralElement: exp | arrayLiteral;
 
 exp:
-    LPAREN castType=(INT_TYPE|DOUBLE_TYPE) RPAREN target=exp # castExpr
+    LPAREN castType=(INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) RPAREN target=exp # castExpr
     | LPAREN exp RPAREN                         # bracketsExpr
     | newCall                                   # objectAllocExpr
     | target=exp DOT fieldId=ID                 # fieldExpr
     | target=exp LBRACK index=exp RBRACK        # arrayExpr
     | uop target=exp                            # unaryOp
-    | NEW typeName=(ID|INT_TYPE|DOUBLE_TYPE) dimensions              # arrayAllocExpr
+    | NEW typeName=(ID|INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) dimensions              # arrayAllocExpr
     | exp DOT call                              # instanceCallExpr
     | left=exp bopMul right=exp                 # binaryOpMul
     | left=exp bopAdd right=exp                 # binaryOpAdd
@@ -237,6 +237,7 @@ CHAR: '\''.'\'';
 
 INT_TYPE: 'int' ;
 DOUBLE_TYPE: 'double' ;
+CHAR_TYPE: 'char' ;
 
 ID: [a-zA-Z] [a-zA-Z0-9_]* ;
 

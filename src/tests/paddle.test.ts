@@ -133,7 +133,7 @@ if (candidates.length < 10)
     throw new Error(`Expected at least 10 runnable test cases, found ${candidates.length}`);
 
 const selected = randomSample(candidates, 10);
-const sample = [candidates.find(c => c.exercise.id == "isOrdered")!]
+const sample = [candidates.find(c => c.exercise.id == "nextLetter")!]
 
 const totalFile = exercises.length
 const total = new Set(candidates.map(c => c.exercise.id)).size
@@ -184,8 +184,10 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
             expect(result).toBeDefined();
             expect(result?.runtimeError).toBeUndefined();
 
-            if (paddleTest.expected.type === "result")
-                expectValuesToMatch(result?.result?.evaluation, paddleTest.expected.value);
+            if (paddleTest.expected.type === "result") {
+                const expected = typeof paddleTest.expected.value  == "string" ? paddleTest.expected.value.codePointAt(0) : paddleTest.expected.value
+                expectValuesToMatch(result?.result?.evaluation, expected);
+            }
 
             if (paddleTest.checkVars.length > 0) {
                 expect(result?.trace).toBeDefined();

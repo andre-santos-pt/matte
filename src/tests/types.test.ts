@@ -62,6 +62,10 @@ describe('Matte Interpreter Types', () => {
             compilationError('int value = (int) true;', StaticErrorType.IncompatibleType)
         });
 
+        it('char cast rejects non-numeric expressions', () => {
+            compilationError('char value = (char) true;', StaticErrorType.IncompatibleType)
+        });
+
         it('mismatch var', () => {
             compilationError(`
         int i = 10;

@@ -549,7 +549,8 @@ export class Interpreter {
             return condVal.evaluation ? this.evaluate(e.trueCase) : this.evaluate(e.falseCase)
         } else if (e instanceof CastExpression) {
             const expVal = this.evaluate(e.expression);
-            const value = e.castType === PrimitiveType.INT ? Math.trunc(expVal.evaluation) : expVal.evaluation;
+            const value = e.castType === PrimitiveType.INT ? Math.trunc(expVal.evaluation) :
+                e.castType === PrimitiveType.CHAR ? expVal.evaluation & 0xffff : expVal.evaluation;
             const evaluation = value === 0 ? 0 : value;
             const materialization = `(${e.castType}) ${expVal.materialization ?? this.prettyPrint(expVal.evaluation)}`;
             this.addTrace(e, false, isReturn, evaluation, materialization);
@@ -887,7 +888,7 @@ export class Interpreter {
             case "*":
                 return left * right;
             case "/":
-                if (leftExp.type == PrimitiveType.INT && rightExp.type == PrimitiveType.INT) // TODO remove to translation? (java-specific)
+                if (leftExp.type != PrimitiveType.DOUBLE && rightExp.type != PrimitiveType.DOUBLE) // char and int operands use integer division
                     return (left / right) | 0
                 else
                     return left / right;

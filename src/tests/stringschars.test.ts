@@ -21,6 +21,44 @@ describe('Matte Strings and Chars', () => {
         });
 
 
+        it('casts ints to chars', () => {
+            script(`
+        char letter = (char) 65;
+        char variable = (char) 66;
+        int code = 67;
+        char fromVariable = (char) code;
+        `, new Map()
+                .set("letter", "A".charCodeAt(0))
+                .set("variable", "B".charCodeAt(0))
+                .set("code", 67)
+                .set("fromVariable", "C".charCodeAt(0))
+            )
+        });
+
+
+        it('performs arithmetic on char variables', () => {
+            script(`
+        char letter = 'A';
+        int plus = letter + 1;
+        int minus = letter - 1;
+        int times = letter * 2;
+        int divided = letter / 2;
+        int remainder = letter % 10;
+        int unaryMinus = -letter;
+        double withDouble = letter + 0.5;
+        `, new Map()
+                .set("letter", "A".charCodeAt(0))
+                .set("plus", 66)
+                .set("minus", 64)
+                .set("times", 130)
+                .set("divided", 32)
+                .set("remainder", 5)
+                .set("unaryMinus", -65)
+                .set("withDouble", 65.5)
+            )
+        });
+
+
         it('char primitive and literals', () => {
             cases(`
                 char getChar() {
