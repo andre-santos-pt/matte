@@ -56,6 +56,8 @@ const exercises = modules.flatMap(module =>
     module.exercises.map(exercise => ({moduleTitle: module.title, exercise}))
 );
 
+modules.forEach(m => console.log(m.title + " : " + m.exercises.map(e => e.id)))
+
 function isRunnableTestCase(exercise: PaddleExercise, test: PaddleTest): boolean {
     return !!exercise.solutions[0]
         && !exercise.include?.length
@@ -63,14 +65,16 @@ function isRunnableTestCase(exercise: PaddleExercise, test: PaddleTest): boolean
         && (exercise.type === "JSCRIPT"
             ? test.expected.type === "noreturn"
             : test.expected.type === "noreturn" || test.expected.type === "result")
-        && test.sideEffects == null
-        && test.repeat === 1
-        && test.traceVars.length === 0
-        && test.traceCalls.length === 0
+       //&& test.sideEffects == null
+       // && test.repeat === 1
+       // && test.traceVars.length === 0
+       // && test.traceCalls.length === 0
         && (exercise.type === "JSCRIPT" || exercise.type === "JFUNCTION" || !!test.name)
         && test.args.every(value => value === null
             || typeof value === "number"
-            || typeof value === "boolean");
+            || typeof value === "boolean"
+            || typeof value === "string"
+            || Array.isArray(value));
 }
 
 function randomSample<T>(items: T[], size: number): T[] {
@@ -90,10 +94,15 @@ const candidates: PaddleTestCase[] = exercises.flatMap(({moduleTitle, exercise})
 if (candidates.length < 10)
     throw new Error(`Expected at least 10 runnable test cases, found ${candidates.length}`);
 
-const selected = randomSample(candidates, candidates.length);
+const selected = randomSample(candidates, 10);
+const sample = [candidates.find(c => c.exercise.id == "isOrdered")!]
 
-describe("Random Paddle solution checks", () => {
-    for (const {moduleTitle, exercise, test: paddleTest} of selected) {
+const totalFile = exercises.length
+const total = new Set(candidates.map(c => c.exercise.id)).size
+
+describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () => {
+    console.log( + " exercises " + sample.length)
+    for (const {moduleTitle, exercise, test: paddleTest} of candidates) {
         it(`${moduleTitle} / ${exercise.id} / ${JSON.stringify(paddleTest.args)}`, () => {
             const compiler = new JavaCompiler();
             const compilation = compiler.compile(exercise.solutions[0]);
@@ -109,16 +118,19 @@ describe("Random Paddle solution checks", () => {
 
             let call: Expression | undefined;
             if (exercise.type !== "JSCRIPT") {
-                const args = paddleTest.args.map(value => String(value)).join(", ");
+                const args = paddleTest.args.map(value => JSON.stringify(value)).join(", ");
                 const callName = getTestCallName(exercise, paddleTest, program);
                 if (!callName)
                     throw new Error("No function name available for test call");
+                console.log(`${callName}(${args})`)
                 const compiledCall = compiler.compileCall(
                     program,
                     `${callName}(${args})`
                 );
-                if (compiledCall instanceof StaticError)
+                if (compiledCall instanceof StaticError) {
+                    console.log(program)
                     throw new Error(`Test call failed to compile: ${compiledCall.message}`);
+                }
                 expect(compiledCall).toBeInstanceOf(Expression);
                 call = compiledCall as Expression;
             }
