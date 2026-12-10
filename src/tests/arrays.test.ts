@@ -100,7 +100,7 @@ describe('Matte Interpreter Test Arrays', () => {
             compilationError(`
         int array = 4;
         array[5] = 10;
-        `, StaticErrorType.TypeMismatch)
+        `, StaticErrorType.IncompatibleType)
         });
 
         it('index type', () => {
@@ -128,7 +128,7 @@ describe('Matte Interpreter Test Arrays', () => {
             compilationError(`
         int a = 0;
         int b = a[1];
-        `, StaticErrorType.TypeMismatch)
+        `, StaticErrorType.IncompatibleType)
         });
 
         it('array invalid index', () => {

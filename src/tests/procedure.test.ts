@@ -3,7 +3,7 @@ import {
     compilationError,
     compileAssert,
     assertCompileRun,
-    runtimeError, assertCompileCallError
+    runtimeError, assertCompileCallError, assertCompileError
 } from "./utils";
 import {StaticErrorType} from "../ast";
 import {Interpreter, RuntimeErrorType} from "../Interpreter";
@@ -184,6 +184,83 @@ describe('Matte Interpreter Test Procedure', () => {
         })
     })
 
+    describe('Namespace', () => {
+        it('call within module', () => {
+            cases(
+                `
+                class Util {
+                    static int a() {
+                        return b();
+                    }
+                    static int b() {
+                        return 7;
+                    }
+                    static int c(int n) {
+                        return d(n);
+                    }
+                    static int d(int n) {
+                        return n * 2;
+                    }
+                }
+            `,
+                ["Util.a()", 7],
+                ["Util.c(7)", 14]
+            )
+        })
+        it('call with namespace', () => {
+            cases(
+                `
+                class Util {
+                    static int a() {
+                        return Util.b();
+                    }
+                    static int b() {
+                        return 7;
+                    }
+                    static int c(int n) {
+                        return Util.d(n);
+                    }
+                    static int d(int n) {
+                        return n * 2;
+                    }
+                }
+            `,
+                ["Util.a()", 7],
+                ["Util.c(7)", 14]
+            )
+        })
+        it('namespace not found', () => {
+            assertCompileError(
+                `
+                class Util {
+                    static int a() {
+                        return Utility.b();
+                    }
+                    static int b() {
+                        return 7;
+                    }
+                }
+            `,
+                StaticErrorType.TypeNotFound
+            )
+        })
+
+        it('method not found in namespace', () => {
+            assertCompileError(
+                `
+                class Util {
+                    static int a() {
+                        return Util.c();
+                    }
+                    static int b() {
+                        return 7;
+                    }
+                }
+            `,
+                StaticErrorType.MethodNotFound
+            )
+        })
+    })
 
     describe('Call errors', () => {
         it('function not found', () => {

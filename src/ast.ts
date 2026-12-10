@@ -63,13 +63,15 @@ export interface Compiler {
 
 export class ExtensionProcedure {
     name: string;
+    namespace: string | undefined;
     paramTypes: Type[];
     returnType: Type;
     func: (...args: any[]) => ExpressionEval;
     isInstance: boolean;
 
-    constructor(name: string, paramTypes: Type[], returnType: Type, func: (...args: any[]) => ExpressionEval, isInstance: boolean = false) {
+    constructor(name: string, namespace: string | undefined, paramTypes: Type[], returnType: Type, func: (...args: any[]) => ExpressionEval, isInstance: boolean = false) {
         this.name = name;
+        this.namespace = namespace;
         this.paramTypes = paramTypes;
         this.returnType = returnType;
         this.func = func;
@@ -267,14 +269,18 @@ export class Program extends ASTNode {
         return errors
     }
 
-    findProcedure(name: string, instance: boolean = false, paramTypes?: Type[]) {
-        return this.procedures.find(p => p.name == name && p.instance == instance && (paramTypes ? p.compatibleArgTypes(paramTypes) : true))
+    findProcedure(name: string, namespace: string | undefined, instance: boolean = false, paramTypes?: (Type | undefined)[]) {
+        return this.procedures.find(p => p.name == name && p.namespace == namespace && p.instance == instance && (paramTypes ? p.compatibleArgTypes(paramTypes) : true))
+    }
 
+    namespaceExists(namespace: string): boolean {
+        return this.procedures.find(p => p.namespace == namespace) != undefined
     }
 }
 
 export class Procedure extends ASTNode {
     name: string;
+    namespace: string | undefined;
     nameRange: Range | undefined;
     parameters: Declaration[];
     instance: boolean;
@@ -283,11 +289,12 @@ export class Procedure extends ASTNode {
     body?: BlockStatement;
     foreignCode ?: (...args: any[]) => ExpressionEval
 
-    constructor(range: Range | undefined, name: string, nameRange: Range | undefined, instance: boolean, parameters: Declaration[], returnType?: Type, returnTypeRange?: Range, body?: BlockStatement) {
+    constructor(range: Range | undefined, name: string, namespace: string | undefined, nameRange: Range | undefined, instance: boolean, parameters: Declaration[], returnType?: Type, returnTypeRange?: Range, body?: BlockStatement) {
         super(range);
         if (instance && parameters.length == 0)
             throw new Error("Instance procedures must have at least one parameter (the instance)");
         this.name = name;
+        this.namespace = namespace;
         this.nameRange = nameRange;
         this.parameters = parameters;
         this.instance = instance;
@@ -296,12 +303,12 @@ export class Procedure extends ASTNode {
         this.body = body;
     }
 
-    compatibleArgTypes(argTypes: Type[]): boolean {
+    compatibleArgTypes(argTypes: (Type|undefined)[]): boolean {
         if(this.parameters.length != argTypes.length)
             return false
 
         for(let i = 0; i < this.parameters.length; i++)
-            if(!typeCompatibleWith(argTypes[i], this.parameters[i]))
+            if(!typeCompatibleWith(argTypes[i], this.parameters[i].type))
                 return false
         return true
     }

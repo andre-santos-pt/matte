@@ -14,7 +14,7 @@ describe('Matte Interpreter Test Extensions', () => {
 
         it('println to console', () => {
             const compiler = new JavaCompiler()
-            compiler.addExtensionProcedure(new ExtensionProcedure("println", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+            compiler.addExtensionProcedure(new ExtensionProcedure("println", undefined, [PrimitiveType.ANY], PrimitiveType.VOID, args => {
                     console.log(args[0])
                     return {
                         evaluation: undefined,
@@ -41,17 +41,17 @@ describe('Matte Interpreter Test Extensions', () => {
 
         it('list', () => {
             const compiler = new JavaCompiler()
-            compiler.addExtensionType(new ExtensionType("List", new ExtensionProcedure("$init", [], PrimitiveType.VOID, args => {
+            compiler.addExtensionType(new ExtensionType("List", new ExtensionProcedure("$init", "List", [], PrimitiveType.VOID, args => {
                     return {
                         evaluation: [],
                         materialization: undefined
                     }
                 }),
-                new ExtensionProcedure("add", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+                new ExtensionProcedure("add", "List", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
                     args[0].evaluation.push(args[1].evaluation)
                     return {evaluation: undefined, materialization: undefined}
                 }),
-                new ExtensionProcedure("length", [], PrimitiveType.INT, args => {
+                new ExtensionProcedure("length", "List", [], PrimitiveType.INT, args => {
                     return {
                         evaluation: args[0].evaluation.length,
                         materialization: undefined
@@ -70,6 +70,35 @@ describe('Matte Interpreter Test Extensions', () => {
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
             assert.equal(res?.result.evaluation, 2);
+        })
+
+        it('Math methods', () => {
+            const source = `
+                int integerMath() {
+                    int min = Math.min(3, 5);
+                    int max = Math.max(-2, 4);
+                    int absolute = Math.abs(-6);
+                    int rounded = Math.round(2.6);
+                    return min + max + absolute + rounded;
+                }
+
+                double doubleMath() {
+                    double min = Math.min(3.5, 5.2);
+                    double max = Math.max(-2.2, 4.1);
+                    double root = Math.sqrt(9);
+                    double absolute = Math.abs(-6.5);
+                    return min + max + root + absolute;
+                }
+            `
+            const program = compileAssert(source)
+            const interpreter = new Interpreter()
+            const integerResult = interpreter.runProgram(program, assertCompileCall(program, "integerMath()"))
+            const doubleResult = interpreter.runProgram(program, assertCompileCall(program, "doubleMath()"))
+            const negativeRound = interpreter.runProgram(program, assertCompileCall(program, "Math.round(-1.5)"))
+
+            assert.equal(integerResult?.result.evaluation, 16)
+            assert.equal(doubleResult?.result.evaluation, 17.1)
+            assert.equal(negativeRound?.result.evaluation, -1)
         })
 
 

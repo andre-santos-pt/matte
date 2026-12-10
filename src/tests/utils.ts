@@ -98,7 +98,7 @@ export function assertCompileCall(program: Program, call: string): Expression {
 export function assertCompileCallError(code: string, call: string, expectedError: StaticErrorType) {
     const program = compileAssert(code)
     const callExp = new JavaCompiler().compileCall(program, call)
-    assert(callExp instanceof StaticError)
+    assert.ok(callExp instanceof StaticError, call)
     assert.equal(callExp.type, expectedError)
 }
 
@@ -118,7 +118,8 @@ export function assertNotCompile(code: string): StaticError[] {
 
 export function assertCompileError(code: string, errorType: StaticErrorType) {
     const compilation = new JavaCompiler().compile(code)
-    assert(compilation.errors.some(e => e.type === errorType))
+   // assert(compilation.errors.some(e => e.type === errorType), "compilation error expected: " + errorType)
+    assert.deepEqual(compilation.errors.map(e => e.type), [errorType])
 }
 
 

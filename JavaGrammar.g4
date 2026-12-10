@@ -77,15 +77,15 @@ exp:
     | target=exp DOT fieldId=ID                 # fieldExpr
     | target=exp LBRACK index=exp RBRACK        # arrayExpr
     | uop target=exp                            # unaryOp
+    | NEW typeName=(ID|INT_TYPE|DOUBLE_TYPE) dimensions              # arrayAllocExpr
+    | exp DOT call                              # instanceCallExpr
     | left=exp bopMul right=exp                 # binaryOpMul
     | left=exp bopAdd right=exp                 # binaryOpAdd
     | left=exp bopRel right=exp                 # binaryOpRel
+    | condition=exp QUESTION trueCase=exp COLON falseCase=exp # conditionalExpr
     | call                                      # callExpr
     | left=exp AND right=exp                    # andExpr
     | left=exp OR right=exp                     # orExpr
-    | condition=exp QUESTION trueCase=exp COLON falseCase=exp # conditionalExpr
-    | NEW typeName=(ID|INT_TYPE|DOUBLE_TYPE) dimensions              # arrayAllocExpr
-    | exp DOT call                              # instanceCallExpr
     | ID                                        # idExpr
     | INT                                       # intExpr
     | DOUBLE                                    # doubleExpr
@@ -125,6 +125,7 @@ expLiteral:
 id=ID LPAREN args=expLiteralList? RPAREN                    # callLiteral
 | NEW id=ID LPAREN args=expLiteralList? RPAREN              # newCallLiteral
 | expLiteral DOT id=ID LPAREN args=expLiteralList? RPAREN   # instanceCallLiteral
+| moduleId=ID  DOT id=ID LPAREN args=expLiteralList? RPAREN       # moduleCallLiteral
 | LBRACK elements=expLiteralList? RBRACK                    # arrayLiteralBrackets
 | MINUS? INT                                                # intLiteral
 | MINUS? DOUBLE                                             # doubleLiteral

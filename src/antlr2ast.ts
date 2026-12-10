@@ -40,7 +40,7 @@ import JavaGrammarParser, {
     InstanceCallStatementContext,
     IntExprContext,
     IntLiteralContext,
-    MethodContext,
+    MethodContext, ModuleCallLiteralContext,
     NewCallLiteralContext,
     NullExprContext,
     NullLiteralContext,
@@ -134,6 +134,7 @@ export class JavaCompiler implements Compiler {
         this.checkTokenMisconceptions = checkTokenMisconceptions;
         this.checkBracketMatching = checkBracketMatching;
         addStringExtensions(this)
+        addMathExtensions(this)
     }
 
     include(src: string): void {
@@ -163,7 +164,7 @@ export class JavaCompiler implements Compiler {
     compileCall(program: Program, call: string): Expression | StaticError {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
         let callCtx = parser.expCall()
-        if(errorListener.errors.length > 0) {
+        if (errorListener.errors.length > 0) {
             const err = errorListener.errors[0];
             return new StaticError(
                 err.range ?? new Range(0, call.length, 1, 1, call),
@@ -201,7 +202,7 @@ export class JavaCompiler implements Compiler {
         if (instanceType && !ext.isInstance)
             params.push(new Declaration(undefined, "this", undefined, true, instanceType, undefined))
         params.push(...ext.paramTypes.map((t, i) => new Declaration(undefined, `$${i}`, undefined, true, t, undefined, undefined)))
-        const proc = new Procedure(undefined, ext.name, undefined, instanceType != undefined || ext.isInstance, params, ext.returnType)
+        const proc = new Procedure(undefined, ext.name, ext.namespace, undefined, instanceType != undefined || ext.isInstance, params, ext.returnType)
         proc.foreignCode = ext.func
         return proc
     }
@@ -236,14 +237,14 @@ function getTokenStreamAndParser(input: string): [CommonTokenStream, MatteErrorL
 
 function buildAST(source: string, baseProgram?: Program, tokenMisconceptions: boolean = true, bracketMatching: boolean = true): CompilationResult {
     const [tokens, errorListener, parser] = getTokenStreamAndParser(source)
-    if(bracketMatching) {
+    if (bracketMatching) {
         const bracketErrors = checkBracketMatching(tokens)
         if (bracketErrors.length != 0)
             return {
                 errors: bracketErrors
             }
     }
-    if(tokenMisconceptions) {
+    if (tokenMisconceptions) {
         const miscErrors = checkTokenMisconceptions(tokens)
         if (miscErrors.length != 0)
             return {
@@ -367,10 +368,8 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         return this.varScope[this.varScope.length - 1].variables;
     }
 
-    varLookup(name: string, idCtx: TerminalNode, exp?: Expression): Declaration {
-        let varsInScope: Declaration[] = []
+    varLookupNoError(name: string, idCtx: TerminalNode): Declaration | undefined {
         for (let i = this.varScope.length - 1; i >= 0; i--) {
-            varsInScope.push(...Array.from(this.varScope[i].variables.values()))
             const scope = this.varScope[i].variables;
             if (scope.has(name))
                 return scope.get(name)!
@@ -387,6 +386,37 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             if (!this.varScope[i].block)
                 break
         }
+        return undefined
+    }
+
+    varLookup(name: string, idCtx: TerminalNode, exp?: Expression): Declaration {
+        // let varsInScope: Declaration[] = []
+        // for (let i = this.varScope.length - 1; i >= 0; i--) {
+        //     varsInScope.push(...Array.from(this.varScope[i].variables.values()))
+        //     const scope = this.varScope[i].variables;
+        //     if (scope.has(name))
+        //         return scope.get(name)!
+        //
+        //     if (this.typeContext) {
+        //         if (name == "this")
+        //             return new Declaration(this.rangeTerminal(idCtx), "this", undefined, true, this.typeContext, undefined)
+        //
+        //         const find = this.typeContext.fields.find(f => f.name == name)
+        //         if (find)
+        //             return find
+        //     }
+        //
+        //     if (!this.varScope[i].block)
+        //         break
+        // }
+        let varLookUp = this.varLookupNoError(name, idCtx)
+        if (varLookUp)
+            return varLookUp
+
+        let varsInScope: Declaration[] = []
+        for (let i = this.varScope.length - 1; i >= 0; i--)
+            varsInScope.push(...Array.from(this.varScope[i].variables.values()))
+
         this.errors.push({
             type: StaticErrorType.UndeclaredVariable,
             range: this.rangeTerminal(idCtx),
@@ -439,14 +469,14 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
                     const clazz = ctx.getChild(i) as ClassContext
                     clazz.member_list().filter(m => m.method() && m.method().STATIC()).forEach(m => {
-                        this.addMethodDeclaration(m.method())
+                        this.addMethodDeclaration(m.method(), clazz._id.text)
                     })
                 }
 
             // top-level methods
             for (let i = 0; i < ctx.getChildCount(); i++) {
                 if (ctx.getChild(i) instanceof MethodContext)
-                    this.addMethodDeclaration(ctx.getChild(i) as MethodContext);
+                    this.addMethodDeclaration(ctx.getChild(i) as MethodContext, undefined);
             }
 
             typeMap.forEach(tm => {
@@ -468,32 +498,60 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             })
 
             const topLevelMethods = ctx.children?.filter(c => c instanceof MethodContext) ?? []
-            const classStaticMethods = ctx.children
-                ?.filter(c => c instanceof ClassContext)
-                .flatMap(c => c.member_list().filter(m => m.method() && m.method().STATIC()).map(m => m.method())) ?? []
 
-            const allStaticMethods = [...topLevelMethods, ...classStaticMethods]
-
-            for (let i = 0; i < allStaticMethods.length; i++) {
-                const c = allStaticMethods[i]
-                const proc = this.program.findProcedure(c._id.text, false)
-                if (!proc) {
+            for (let i = 0; i < topLevelMethods.length; i++) {
+                const c = topLevelMethods[i]
+                const proc = this.program.findProcedure(c._id.text, undefined, false)
+                if (proc)
+                    proc.body = this.visitMethod(c)
+                else
                     this.errors.push({
                         type: StaticErrorType.MethodNotFound,
                         range: this.rangeToken(c._id),
                         message: `No method named ${mark(c._id.text)} found`,
-                        detail: {
-                            related: [this.program.procedures.map(p => p.nameRange)]
-                        }
                     })
-                    continue
-                }
-                proc.body = this.visitMethod(c)
             }
+
+            // const classStaticMethods = ctx.children
+            //     ?.filter(c => c instanceof ClassContext)
+            //     .flatMap(c => c.member_list().filter(m => m.method() && m.method().STATIC()).map(m => m.method())) ?? []
+
+
+            typeMap.forEach(tm => {
+                this.typeContext = tm[0]
+                tm[1].forEach(m => {
+                    if(m.STATIC()) {
+                        const proc = this.program.findProcedure(m._id.text, tm[0].name, false)
+                        if (proc)
+                            proc.body = this.visitMethod(m)
+                        else
+                            this.errors.push({
+                                type: StaticErrorType.MethodNotFound,
+                                range: this.rangeToken(m._id),
+                                message: `No method named ${mark(m._id.text)} found in class ${tm[0].name}`,
+                            })
+                    }
+                })
+                this.typeContext = undefined
+            })
+
+            // for (let i = 0; i < classStaticMethods.length; i++) {
+            //     const c = classStaticMethods[i]
+            //     const proc = this.program.findProcedure(c._id.text, ((c.parentCtx as MethodContext).parentCtx as ClassContext)._id.text, false)
+            //     if (!proc) {
+            //         this.errors.push({
+            //             type: StaticErrorType.MethodNotFound,
+            //             range: this.rangeToken(c._id),
+            //             message: `No method named ${mark(c._id.text)} found in class ${(c.parentCtx as ClassContext)._id.text}`,
+            //         })
+            //         continue
+            //     }
+            //     proc.body = this.visitMethod(c)
+            // }
         }
     }
 
-    private addMethodDeclaration(mctx: MethodContext) {
+    private addMethodDeclaration(mctx: MethodContext, namespace: string | undefined) {
         const params = mctx.params() ? mctx.params().param_list().map(p => {
             let type = this.findType(p.type_())
             return new Declaration(
@@ -509,6 +567,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         this.program.procedures.push(new Procedure(
             this.rangeContext(mctx),
             mctx._id.text,
+            namespace,
             this.rangeToken(mctx._id),
             false,
             params,
@@ -556,6 +615,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             this.program.procedures.push(new Procedure(
                 undefined,
                 p._id.text,
+                typedec.name,
                 undefined,
                 true,
                 [new Declaration(this.rangeToken(ctx._id), "this", undefined, true, typedec, undefined)],
@@ -586,6 +646,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         this.program.procedures.push(new Procedure(
             this.rangeContext(mctx),
             mctx._id.text,
+            typedec.name,
             this.rangeToken(mctx._id),
             true,
             [new Declaration(undefined, "this", undefined, true, typedec, undefined)].concat(params),
@@ -655,6 +716,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         this.program.procedures.push(new Procedure(
             this.rangeContext(ctx),
             "$init",
+            typedec.name,
             this.rangeToken(ctx._id),
             true,
             [new Declaration(undefined, "this", undefined, true, typedec, undefined), ...params],
@@ -1016,7 +1078,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         else if (ctx instanceof BinaryOpAddContext) {
             const left = this.expToAST(ctx._left)
             const right = this.expToAST(ctx._right)
-            if(left.type == PrimitiveType.STRING || right.type == PrimitiveType.STRING) {
+            if (left.type == PrimitiveType.STRING || right.type == PrimitiveType.STRING) {
                 return new CallExpression(this.rangeContext(ctx), stringConcat, undefined, [left, right], true)
             }
             return new ArithmeticExpression(
@@ -1124,56 +1186,93 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     }
 
     private handleInstanceCall(ctx: ParserRuleContext, expCtx: ExpContext, callCtx: CallContext) {
-        const target = this.expToAST(expCtx)
-        if (!(target instanceof Variable || target instanceof NewObjectExpression)) {
-            this.errors.push({
-                message: "Unsupported target: " + expCtx.getText(),
-                type: StaticErrorType.Unsupported,
-                range: this.rangeContext(expCtx)
-            })
-            const args = [target].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
-            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
-        }
-
-        const args = [this.expToAST(expCtx)].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
-
-        let proc: Procedure | undefined = undefined
-
-        if (target.type instanceof TypeDeclaration || target.type == PrimitiveType.STRING)
-            proc = this.findMethodInType(target.type, callCtx._id.text)
-        else {
-            this.errors.push({
-                message: "Unsupported target: " + expCtx.getText(),
-                type: StaticErrorType.Unsupported,
-                range: this.rangeContext(expCtx)
-            })
-            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
-        }
-
-        if (!proc) {
-            const possible = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type)
-            this.errors.push({
-                message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
-                type: StaticErrorType.MethodNotFound,
-                range: this.rangeToken(callCtx._id),
-                detail: {
-                    related: target instanceof Variable ? [target.declaration.typeRange] : [],
-                    hint: "Available methods for this type are: " + possible.map(p => mark(p.name)).join(", ")
+        if (expCtx instanceof IdExprContext && !this.varLookupNoError(expCtx.ID().getText(), expCtx.ID())) {
+            const args = callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : []
+            const namespace = expCtx.ID().getText()
+            if (!this.program.namespaceExists(namespace)) {
+                this.errors.push({
+                    message: `No type named ${mark(namespace)} found`,
+                    type: StaticErrorType.TypeNotFound,
+                    range: this.rangeToken(expCtx.ID().symbol),
+                })
+                return new CallExpression(
+                    this.rangeContext(ctx),
+                    undefined,
+                    this.rangeToken(callCtx._id),
+                    args,
+                    false
+                )
+            } else {
+                let proc = this.program.findProcedure(callCtx._id.text, namespace, false, args.map(arg => arg.type))
+                if (!proc) {
+                    this.errors.push({
+                        message: `No static method named ${mark(callCtx._id.text)} found in type ${mark(namespace)}`,
+                        type: StaticErrorType.MethodNotFound,
+                        range: this.rangeToken(callCtx._id),
+                    })
+                    return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
                 }
-            })
-            return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
+                this.checkArgs(callCtx.expList()?.exp_list() ?? [callCtx], args, proc);
+                return new CallExpression(
+                    this.rangeContext(ctx),
+                    proc,
+                    this.rangeToken(callCtx._id),
+                    args,
+                    false
+                )
+            }
+        } else {
+            const target = this.expToAST(expCtx)
+            if (!(target instanceof Variable || target instanceof NewObjectExpression)) {
+                this.errors.push({
+                    message: "Unsupported target: " + expCtx.getText(),
+                    type: StaticErrorType.Unsupported,
+                    range: this.rangeContext(expCtx)
+                })
+                const args = [target].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
+                return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
+            }
+
+            const args = [this.expToAST(expCtx)].concat(callCtx._args ? callCtx._args.exp_list().map(e => this.expToAST(e)) : [])
+
+            let proc: Procedure | undefined = undefined
+
+            if (target.type instanceof TypeDeclaration || target.type == PrimitiveType.STRING)
+                proc = this.findMethodInType(target.type, callCtx._id.text)
+            else {
+                this.errors.push({
+                    message: "Unsupported target: " + expCtx.getText(),
+                    type: StaticErrorType.Unsupported,
+                    range: this.rangeContext(expCtx)
+                })
+                return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
+            }
+
+            if (!proc) {
+                const possible = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type)
+                this.errors.push({
+                    message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
+                    type: StaticErrorType.MethodNotFound,
+                    range: this.rangeToken(callCtx._id),
+                    detail: {
+                        related: target instanceof Variable ? [target.declaration.typeRange] : [],
+                        hint: "Available methods for this type are: " + possible.map(p => mark(p.name)).join(", ")
+                    }
+                })
+                return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
+            }
+
+
+            this.checkArgs(callCtx.expList()?.exp_list() ?? [callCtx], args, proc);
+
+            return new CallExpression(
+                this.rangeContext(ctx),
+                proc,
+                this.rangeToken(callCtx._id),
+                args,
+                true
+            )
         }
-
-
-        this.checkArgs(callCtx.expList()?.exp_list() ?? [callCtx], args, proc);
-
-        return new CallExpression(
-            this.rangeContext(ctx),
-            proc,
-            this.rangeToken(callCtx._id),
-            args,
-            true
-        )
     }
 
     private handleNewCall(ctx: ObjectAllocExprContext) {
@@ -1199,8 +1298,11 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     }
 
     private handleCall(ctx: CallContext) {
-        const proc = this.program.findProcedure(ctx._id.text, false)
         let args = ctx._args ? ctx._args.exp_list().map(e => this.expToAST(e)) : []
+        let proc = this.program.findProcedure(ctx._id.text, this.typeContext?.name, false)
+        if(!proc)
+            proc = this.program.findProcedure(ctx._id.text, undefined, false)
+
         if (!proc) {
             this.errors.push({
                 message: `No method named ${mark(ctx._id.text)} found`,
@@ -1321,7 +1423,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             ctx._elements?.expLiteral_list()?.map(e => handleExpLiteral(program, e)) ?? []
         )
     } else if (ctx instanceof CallLiteralContext) {
-        const proc = program.findProcedure(ctx._id.text, false)
+        const proc = program.findProcedure(ctx._id.text, undefined, false)
         if (proc) {
             let args = ctx._args ? ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a)) : []
             const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)
@@ -1347,7 +1449,7 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             }
         }
     } else if (ctx instanceof InstanceCallLiteralContext) {
-        const proc = program.procedures.find(p => p.name == ctx._id.text)
+        const proc = program.procedures.find(p => p.name == ctx._id.text) // TODO review instancecall literal
         if (proc) {
             let instance = handleExpLiteral(program, ctx.expLiteral());
             let args = ctx._args ? [instance, ...ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a))] : [instance]
@@ -1359,6 +1461,27 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
             throw {
                 message: "Instance call not supported here",
                 type: StaticErrorType.Unsupported,
+                range: rangeContext(ctx)
+            }
+        }
+    } else if (ctx instanceof ModuleCallLiteralContext) {
+        if (!program.namespaceExists(ctx._moduleId.text))
+            throw {
+                message: `No class named ${mark(ctx._moduleId.text)} found`,
+                type: StaticErrorType.TypeNotFound,
+                range: rangeToken(ctx._moduleId)
+            }
+        let args = ctx._args ? ctx._args.expLiteral_list().map(a => handleExpLiteral(program, a)) : []
+        const proc = program.findProcedure(ctx._id.text, ctx._moduleId.text, false, args.map(arg => arg.type))
+        if (proc) {
+            const err = checkArgs(ctx.expLiteralList()?.expLiteral_list() ?? [ctx], args, proc)
+            if (err)
+                throw err
+            return new CallExpression(rangeContext(ctx), proc, rangeToken(ctx._id), args, true)
+        } else {
+            throw {
+                message: `Method ${ctx._id.text} not found in type ${mark(ctx._moduleId.text)}`,
+                type: StaticErrorType.MethodNotFound,
                 range: rangeContext(ctx)
             }
         }
@@ -1489,7 +1612,7 @@ function getJavaCode(program: Program): string {
 
     const typeDeclarations = program.typeDeclarations.map(type => renderTypeDeclaration(program, type))
     const procedures = program.procedures
-        .filter(procedure => !procedure.instance)
+        .filter(procedure => !procedure.instance && !procedure.foreignCode)
         .map(procedure => renderProcedure(procedure, false))
 
     return [...typeDeclarations, ...procedures].join("\n\n")
@@ -1638,37 +1761,72 @@ function renderIndent(indent: number): string {
     return "    ".repeat(indent)
 }
 
-let stringConcat: Procedure| undefined
+let stringConcat: Procedure | undefined
 
 function addStringExtensions(compiler: Compiler) {
-    compiler.addExtensionProcedure(new ExtensionProcedure("length", [PrimitiveType.STRING], PrimitiveType.INT, args => {
+    compiler.addExtensionProcedure(new ExtensionProcedure("length", PrimitiveType.STRING, [PrimitiveType.STRING], PrimitiveType.INT, args => {
         return {
             evaluation: args[0].evaluation.length,
             materialization: undefined
         }
     }, true))
-    compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
+    compiler.addExtensionProcedure(new ExtensionProcedure("isEmpty", PrimitiveType.STRING, [PrimitiveType.STRING], PrimitiveType.BOOLEAN, args => {
         return {
             evaluation: args[0].evaluation === "",
             materialization: undefined
         }
     }, true))
-    compiler.addExtensionProcedure(new ExtensionProcedure("charAt", [PrimitiveType.STRING, PrimitiveType.INT], PrimitiveType.CHAR, args => {
+    compiler.addExtensionProcedure(new ExtensionProcedure("charAt", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.INT], PrimitiveType.CHAR, args => {
         return {
             evaluation: args[0].evaluation.charCodeAt(args[1].evaluation),
             materialization: `'${String.fromCharCode(args[0].evaluation.charCodeAt(args[1].evaluation))}'`
         }
     }, true))
-    stringConcat = compiler.addExtensionProcedure(new ExtensionProcedure("concat", [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
+    stringConcat = compiler.addExtensionProcedure(new ExtensionProcedure("concat", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
         return {
             evaluation: args[0].evaluation + args[1].evaluation,
             materialization: `'${args[0].evaluation + args[1].evaluation}'`
         }
     }, true))
-    compiler.addExtensionProcedure(new ExtensionProcedure("substring", [PrimitiveType.STRING, PrimitiveType.INT, PrimitiveType.INT], PrimitiveType.STRING, args => {
+    compiler.addExtensionProcedure(new ExtensionProcedure("substring", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.INT, PrimitiveType.INT], PrimitiveType.STRING, args => {
         return {
             evaluation: args[0].evaluation.substring(args[1].evaluation, args[2].evaluation),
             materialization: `'${args[0].evaluation.substring(args[1].evaluation, args[2].evaluation)}'`
         }
     }, true))
+}
+
+function addMathExtensions(compiler: Compiler) {
+    compiler.addExtensionProcedure(new ExtensionProcedure("min", "Math", [PrimitiveType.INT, PrimitiveType.INT], PrimitiveType.INT, args => ({
+        evaluation: Math.min(args[0].evaluation, args[1].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("min", "Math", [PrimitiveType.DOUBLE, PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.min(args[0].evaluation, args[1].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("max", "Math", [PrimitiveType.INT, PrimitiveType.INT], PrimitiveType.INT, args => ({
+        evaluation: Math.max(args[0].evaluation, args[1].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("max", "Math", [PrimitiveType.DOUBLE, PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.max(args[0].evaluation, args[1].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("sqrt", "Math", [PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.sqrt(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("round", "Math", [PrimitiveType.DOUBLE], PrimitiveType.INT, args => ({
+        evaluation: Math.round(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("abs", "Math", [PrimitiveType.INT], PrimitiveType.INT, args => ({
+        evaluation: Math.abs(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("abs", "Math", [PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
+        evaluation: Math.abs(args[0].evaluation),
+        materialization: undefined
+    })))
 }

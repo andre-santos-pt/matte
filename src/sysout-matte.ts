@@ -18,7 +18,7 @@ export function sysout_matte(editor: MatteAceEditor) {
     let consoleText: string[] = [];
     const consoleDiv = document.createElement("div");
     consoleDiv.style.cssText = 'padding: 5px; min-height: 50px; font-size: 20px; font-family: monospace; color: white; background-color: black; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; overflow: auto;';
-    editor.compiler.addExtensionProcedure(new ExtensionProcedure("println", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+    editor.compiler.addExtensionProcedure(new ExtensionProcedure("println", undefined, [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText + "<br>");
         return {
@@ -27,7 +27,7 @@ export function sysout_matte(editor: MatteAceEditor) {
         };
     }));
 
-    editor.compiler.addExtensionProcedure(new ExtensionProcedure("print", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+    editor.compiler.addExtensionProcedure(new ExtensionProcedure("print", undefined, [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText);
         return {
