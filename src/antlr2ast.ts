@@ -1732,7 +1732,9 @@ function renderExpression(expression: Expression): string {
         const args = expression.instanceCall ? expression.args.slice(1) : expression.args
         const receiver = expression.instanceCall && expression.args[0]
             ? `${renderExpression(expression.args[0])}.`
-            : ""
+            : expression.procedure instanceof Procedure && expression.procedure.namespace
+                ? `${expression.procedure.namespace}.`
+                : ""
         return `${receiver}${expression.procedure instanceof Procedure ? expression.procedure?.name : expression.procedure}(${args.map(renderExpression).join(", ")})`
     }
     if (expression instanceof NewObjectExpression)

@@ -235,6 +235,15 @@ describe('Matte Interpreter Test Script', () => {
                 .set("groupedSubtraction", 2))
         });
 
+        it('casts method call results', () => {
+            script(`
+                double result = 2.6;
+                int rounded = (int) Math.round(result);
+            `, new Map()
+                .set("result", 2.6)
+                .set("rounded", 3))
+        });
+
         it('casts int expressions to double', () => {
             script(`
                 double integerDivision = 3 / 2;

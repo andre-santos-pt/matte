@@ -19,6 +19,12 @@ describe("getJavaCode", () => {
         )
     });
 
+    it("renders casts around method calls", () => {
+        const code = compiler.toSourceCode(compileAssert("int value = (int) Math.round(2.6);"))
+
+        expect(code).toBe("int value = (int) Math.round(2.6);")
+    });
+
     it("renders numeric casts", () => {
         const code = compiler.toSourceCode(compileAssert("int value = (int) 3.9; double other = (double) value;"))
 

@@ -71,14 +71,14 @@ arrayLiteral: LCURLY (arrayLiteralElement (COMMA arrayLiteralElement)*)? RCURLY;
 arrayLiteralElement: exp | arrayLiteral;
 
 exp:
-    LPAREN castType=(INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) RPAREN target=exp # castExpr
-    | LPAREN exp RPAREN                         # bracketsExpr
+    LPAREN exp RPAREN                         # bracketsExpr
     | newCall                                   # objectAllocExpr
     | target=exp DOT fieldId=ID                 # fieldExpr
     | target=exp LBRACK index=exp RBRACK        # arrayExpr
     | uop target=exp                            # unaryOp
     | NEW typeName=(ID|INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) dimensions              # arrayAllocExpr
     | exp DOT call                              # instanceCallExpr
+    | LPAREN castType=(INT_TYPE|DOUBLE_TYPE|CHAR_TYPE) RPAREN target=exp # castExpr
     | left=exp bopMul right=exp                 # binaryOpMul
     | left=exp bopAdd right=exp                 # binaryOpAdd
     | left=exp bopRel right=exp                 # binaryOpRel
