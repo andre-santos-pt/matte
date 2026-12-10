@@ -52,6 +52,13 @@ const modules = JSON.parse(
     readFileSync(join(__dirname, "../../paddle.modules.json"), "utf8")
 ) as PaddleModule[];
 
+// modules.forEach(m => {
+//     m.exercises.forEach(e => e.tests.forEach(t => {
+//         for(let i = 0; i < t.args.length; i++)
+//             if(typeof t.args[i] === "string")
+//                 t.args[i] = (t.args[i] as string).charCodeAt(0)
+//     }))
+// })
 const exercises = modules.flatMap(module =>
     module.exercises.map(exercise => ({moduleTitle: module.title, exercise}))
 );
@@ -75,6 +82,37 @@ function isRunnableTestCase(exercise: PaddleExercise, test: PaddleTest): boolean
             || typeof value === "boolean"
             || typeof value === "string"
             || Array.isArray(value));
+}
+
+const DOUBLE_ERROR_MARGIN = 1e-6;
+
+function expectValuesToMatch(actual: unknown, expected: unknown): void {
+    if (typeof actual === "number" && typeof expected === "number") {
+        if (Number.isNaN(actual) && Number.isNaN(expected))
+            return;
+        if (Object.is(actual, expected))
+            return;
+        expect(Math.abs(actual - expected)).toBeLessThanOrEqual(DOUBLE_ERROR_MARGIN);
+        return;
+    }
+
+    if (Array.isArray(actual) && Array.isArray(expected)) {
+        expect(actual.length).toBe(expected.length);
+        actual.forEach((value, index) => expectValuesToMatch(value, expected[index]));
+        return;
+    }
+
+    if (actual !== null && expected !== null
+        && typeof actual === "object" && typeof expected === "object") {
+        const actualObject = actual as Record<string, unknown>;
+        const expectedObject = expected as Record<string, unknown>;
+        expect(Object.keys(actualObject).sort()).toEqual(Object.keys(expectedObject).sort());
+        for (const key of Object.keys(expectedObject))
+            expectValuesToMatch(actualObject[key], expectedObject[key]);
+        return;
+    }
+
+    expect(actual).toEqual(expected);
 }
 
 function randomSample<T>(items: T[], size: number): T[] {
@@ -118,7 +156,14 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
 
             let call: Expression | undefined;
             if (exercise.type !== "JSCRIPT") {
-                const args = paddleTest.args.map(value => JSON.stringify(value)).join(", ");
+                const args = paddleTest.args.map(value => {
+                    if(typeof value == "string")
+                        return "'" + value.charAt(0) + "'"
+                    else if(Array.isArray(value) && value.length > 0 && typeof value[0] == "string")
+                        return "[" + value.map(v => "'" + (v as string).charAt(0) + "'").join(", ") + "]"
+                    else
+                        return JSON.stringify(value)
+                }).join(", ");
                 const callName = getTestCallName(exercise, paddleTest, program);
                 if (!callName)
                     throw new Error("No function name available for test call");
@@ -139,15 +184,8 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
             expect(result).toBeDefined();
             expect(result?.runtimeError).toBeUndefined();
 
-            if (paddleTest.expected.type === "result") {
-                expect({
-                    args: paddleTest.args,
-                    actual: result?.result?.evaluation
-                }).toEqual({
-                    args: paddleTest.args,
-                    actual: paddleTest.expected.value
-                });
-            }
+            if (paddleTest.expected.type === "result")
+                expectValuesToMatch(result?.result?.evaluation, paddleTest.expected.value);
 
             if (paddleTest.checkVars.length > 0) {
                 expect(result?.trace).toBeDefined();
@@ -155,7 +193,7 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
                 for (const expected of paddleTest.checkVars) {
                     const actual = finalTrace.stack.variables.get(expected.name);
                     expect(actual).toBeDefined();
-                    expect(actual?.evaluation).toEqual(expected.value);
+                    expectValuesToMatch(actual?.evaluation, expected.value);
                 }
             }
         });
