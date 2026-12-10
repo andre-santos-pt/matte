@@ -14,7 +14,7 @@ record: RECORD id=ID LPAREN params RPAREN LCURLY method* RCURLY;
 
 field: FINAL? type id=ID (ASSIGN expression=exp)? TERM;
 
-method: type id=ID LPAREN params? RPAREN LCURLY statement* RCURLY ;
+method: STATIC? type id=ID LPAREN params? RPAREN LCURLY statement* RCURLY ;
 
 params: param (COMMA param)*;
 
@@ -200,6 +200,8 @@ BOOLEAN: 'true'|'false';
 CLASS: 'class';
 
 FINAL: 'final';
+
+STATIC: 'static';
 
 VAR: 'var';
 

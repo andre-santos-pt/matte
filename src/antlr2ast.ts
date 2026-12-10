@@ -436,35 +436,17 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                         members.filter(m => m.constructor_() != null).map(m => m.constructor_())
                     ])
                     this.program.typeDeclarations.push(typeDeclaration)
+
+                    const clazz = ctx.getChild(i) as ClassContext
+                    clazz.member_list().filter(m => m.method() && m.method().STATIC()).forEach(m => {
+                        this.addMethodDeclaration(m.method())
+                    })
                 }
 
             // top-level methods
             for (let i = 0; i < ctx.getChildCount(); i++) {
-                if (ctx.getChild(i) instanceof MethodContext) {
-                    const mctx = ctx.getChild(i) as MethodContext
-                    const params = mctx.params() ? mctx.params().param_list().map(p => {
-                        let type = this.findType(p.type_())
-                        return new Declaration(
-                            this.rangeContext(p),
-                            p._id.text,
-                            this.rangeToken(p._id),
-                            false,
-                            type ?? p.type_().getText(),
-                            this.rangeContext(p.type_()),
-                        )
-                    }) : []
-                    let type = this.findType(mctx.type_())
-                    this.program.procedures.push(new Procedure(
-                        this.rangeContext(mctx),
-                        mctx._id.text,
-                        this.rangeToken(mctx._id),
-                        false,
-                        params,
-                        type,
-                        this.rangeContext(mctx.type_()),
-                        undefined
-                    ))
-                }
+                if (ctx.getChild(i) instanceof MethodContext)
+                    this.addMethodDeclaration(ctx.getChild(i) as MethodContext);
             }
 
             typeMap.forEach(tm => {
@@ -485,25 +467,55 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 this.typeContext = undefined
             })
 
-            for (let i = 0; i < ctx.getChildCount(); i++) {
-                if (ctx.getChild(i) instanceof MethodContext) {
-                    const c = ctx.getChild(i) as MethodContext
-                    const proc = this.program.findProcedure(c._id.text, false)
-                    if (!proc) {
-                        this.errors.push({
-                            type: StaticErrorType.MethodNotFound,
-                            range: this.rangeToken(c._id),
-                            message: `No method named ${mark(c._id.text)} found`,
-                            detail: {
-                                related: [this.program.procedures.map(p => p.nameRange)]
-                            }
-                        })
-                        continue
-                    }
-                    proc.body = this.visitMethod(ctx.getChild(i) as MethodContext)
+            const topLevelMethods = ctx.children?.filter(c => c instanceof MethodContext) ?? []
+            const classStaticMethods = ctx.children
+                ?.filter(c => c instanceof ClassContext)
+                .flatMap(c => c.member_list().filter(m => m.method() && m.method().STATIC()).map(m => m.method())) ?? []
+
+            const allStaticMethods = [...topLevelMethods, ...classStaticMethods]
+
+            for (let i = 0; i < allStaticMethods.length; i++) {
+                const c = allStaticMethods[i]
+                const proc = this.program.findProcedure(c._id.text, false)
+                if (!proc) {
+                    this.errors.push({
+                        type: StaticErrorType.MethodNotFound,
+                        range: this.rangeToken(c._id),
+                        message: `No method named ${mark(c._id.text)} found`,
+                        detail: {
+                            related: [this.program.procedures.map(p => p.nameRange)]
+                        }
+                    })
+                    continue
                 }
+                proc.body = this.visitMethod(c)
             }
         }
+    }
+
+    private addMethodDeclaration(mctx: MethodContext) {
+        const params = mctx.params() ? mctx.params().param_list().map(p => {
+            let type = this.findType(p.type_())
+            return new Declaration(
+                this.rangeContext(p),
+                p._id.text,
+                this.rangeToken(p._id),
+                false,
+                type ?? p.type_().getText(),
+                this.rangeContext(p.type_()),
+            )
+        }) : []
+        let type = this.findType(mctx.type_())
+        this.program.procedures.push(new Procedure(
+            this.rangeContext(mctx),
+            mctx._id.text,
+            this.rangeToken(mctx._id),
+            false,
+            params,
+            type,
+            this.rangeContext(mctx.type_()),
+            undefined
+        ))
     }
 
     visitScript = (ctx: ScriptContext) => {
@@ -602,8 +614,9 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             )
         )
         ctx.member_list().forEach(member => {
-            if (member.method())
+            if (member.method() && !member.method().STATIC())
                 this.addInstanceMethod(typedec, member.method())
+
             else if (member.constructor_())
                 this.addInstanceConstructor(typedec, member.constructor_())
         })
