@@ -24,7 +24,7 @@ import {
     UnaryExpression,
     Variable,
     IfStatement,
-    WhileStatement, Assignment
+    WhileStatement, Assignment, Addition, Xor, LessThan, Conjunction
 } from "../ast";
 import Range from "../Range";
 import {compileAssert} from "./utils";
@@ -139,7 +139,7 @@ describe("ASTVisitor", () => {
     it("traverses a program and its structural children", () => {
         const range = new Range(0, 1, 1, 0);
         const local = new Declaration(undefined, "x", undefined, false, PrimitiveType.INT, undefined);
-        local.initializer = new ArithmeticExpression(
+        local.initializer = new Addition(
             range,
             "+",
             new IntLiteral(range, 1),
@@ -204,13 +204,13 @@ describe("ASTVisitor", () => {
                 new WhileStatement(range, integer, new BlockStatement(range, [])),
                 new ReturnStatement(range, new ArrayElementExpression(range, integer, boolean)),
                 new ReturnStatement(range, new ConditionalExpression(range, integer, integer, boolean)),
-                new ReturnStatement(range, new ArithmeticExpression(range, "+", boolean, integer)),
-                new ReturnStatement(range, new ArithmeticExpression(range, "^", integer, integer)),
-                new ReturnStatement(range, new RelationalExpression(range, "<", boolean, integer)),
+                new ReturnStatement(range, new Addition(range, "+", boolean, integer)),
+                new ReturnStatement(range, new Xor(range, "^", integer, integer)),
+                new ReturnStatement(range, new LessThan(range, "<", boolean, integer)),
                 new ReturnStatement(range, new UnaryExpression(range, "-", boolean)),
                 new ReturnStatement(range, new CastExpression(range, PrimitiveType.INT, boolean)),
                 new ReturnStatement(range, new ArrayLiteralExpression(range, [integer, boolean])),
-                new ReturnStatement(range, new LogicalExpression(range, "&&", integer, boolean)),
+                new ReturnStatement(range, new Conjunction(range, "&&", integer, boolean)),
                 new ReturnStatement(range, new FieldAccessExpression(range, integer, "field", range)),
                 new ReturnStatement(range, new FieldAccessExpression(range, new Variable(range, new Declaration(range, "values", range, false, new ArrayType(PrimitiveType.INT), range)), "field", range)),
                 new ReturnStatement(range, new NewObjectExpression(range, PrimitiveType.INT, []))

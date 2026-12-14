@@ -56,10 +56,23 @@ import JavaGrammarParser, {
     TypeContext,
     UnaryOpContext,
     UnitContext,
-    WhileStmtContext
+    WhileStmtContext, XorExprContext
 } from "./generated/JavaGrammarParser";
 import {
     ArithmeticExpression,
+    Addition,
+    Subtraction,
+    Multiplication,
+    Division,
+    Remainder,
+    Equality,
+    Inequality,
+    LessThan,
+    LessThanOrEqual,
+    GreaterThan,
+    GreaterThanOrEqual,
+    Conjunction,
+    Disjunction,
     ArrayAllocationExpression,
     ArrayAssignment,
     ArrayElementExpression,
@@ -105,7 +118,7 @@ import {
     typeName,
     UnaryExpression,
     Variable,
-    WhileStatement
+    WhileStatement, Xor
 } from "./ast";
 import Range from "./Range";
 import JavaGrammarVisitor from "./generated/JavaGrammarVisitor";
@@ -854,12 +867,15 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         this.checkImmutableAssignment(dec, this.rangeContext(ctx))
         const exp = ctx._operator.type === JavaGrammarParser.ASSIGN
             ? right
-            : new ArithmeticExpression(
-                this.rangeContext(ctx),
-                ctx._operator.text[0],
-                new Variable(this.rangeTerminal(ctx.compId().ID(0)), dec),
-                right
-            )
+            : (() => {
+                const operator = ctx._operator.text[0]
+                const left = new Variable(this.rangeTerminal(ctx.compId().ID(0)), dec)
+                const BinaryExpressionClass = operator == '+' ? Addition :
+                    operator == '-' ? Subtraction :
+                    operator == '*' ? Multiplication :
+                    operator == '/' ? Division : Remainder
+                return new BinaryExpressionClass(this.rangeContext(ctx), operator, left, right)
+            })()
 
         return new Assignment(
             this.rangeContext(ctx),
@@ -941,7 +957,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         const dec = this.varLookup(ctx._target.getText(), ctx._target.ID())
         this.checkImmutableAssignment(dec, this.rangeContext(ctx))
-        const inc = new ArithmeticExpression(
+        const inc = new Addition(
             this.rangeContext(ctx),
             "+",
             new Variable(
@@ -965,7 +981,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
 
         const dec = this.varLookup(ctx._target.getText(), ctx._target.ID())
         this.checkImmutableAssignment(dec, this.rangeContext(ctx))
-        const inc = new ArithmeticExpression(
+        const inc = new Subtraction(
             this.rangeContext(ctx),
             "-",
             new Variable(
@@ -1065,30 +1081,32 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             if (left.type == PrimitiveType.STRING || right.type == PrimitiveType.STRING) {
                 return new CallExpression(this.rangeContext(ctx), stringConcat, undefined, [left, right], true)
             }
-            return new ArithmeticExpression(
-                this.rangeContext(ctx),
-                ctx.bopAdd().getText(),
-                left,
-                right
-            )
-        } else if (ctx instanceof BinaryOpMulContext)
-            return new ArithmeticExpression(
-                this.rangeContext(ctx),
-                ctx.bopMul().getText(),
-                this.expToAST(ctx._left),
-                this.expToAST(ctx._right)
-            );
+            const operator = ctx.bopAdd().getText()
+            const BinaryExpressionClass = operator == '+' ? Addition : Subtraction
+            return new BinaryExpressionClass(this.rangeContext(ctx), operator, left, right)
+        } else if (ctx instanceof BinaryOpMulContext) {
+            const operator = ctx.bopMul().getText()
+            const left = this.expToAST(ctx._left)
+            const right = this.expToAST(ctx._right)
+            const BinaryExpressionClass = operator == '*' ? Multiplication :
+                operator == '/' ? Division : Remainder
+            return new BinaryExpressionClass(this.rangeContext(ctx), operator, left, right)
+        }
 
-        else if (ctx instanceof BinaryOpRelContext)
-            return new RelationalExpression(
-                this.rangeContext(ctx),
-                ctx.bopRel().getText(),
-                this.expToAST(ctx._left),
-                this.expToAST(ctx._right)
-            );
+        else if (ctx instanceof BinaryOpRelContext) {
+            const operator = ctx.bopRel().getText()
+            const left = this.expToAST(ctx._left)
+            const right = this.expToAST(ctx._right)
+            const BinaryExpressionClass = operator == '==' ? Equality :
+                operator == '!=' ? Inequality :
+                operator == '<' ? LessThan :
+                operator == '<=' ? LessThanOrEqual :
+                operator == '>' ? GreaterThan : GreaterThanOrEqual
+            return new BinaryExpressionClass(this.rangeContext(ctx), operator, left, right)
+        }
 
         else if (ctx instanceof AndExprContext)
-            return new LogicalExpression(
+            return new Conjunction(
                 this.rangeContext(ctx),
                 "&&",
                 this.expToAST(ctx._left),
@@ -1096,9 +1114,17 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             )
 
         else if (ctx instanceof OrExprContext)
-            return new LogicalExpression(
+            return new Disjunction(
                 this.rangeContext(ctx),
                 "||",
+                this.expToAST(ctx._left),
+                this.expToAST(ctx._right)
+            )
+
+        else if (ctx instanceof XorExprContext)
+            return new Xor(
+                this.rangeContext(ctx),
+                "^",
                 this.expToAST(ctx._left),
                 this.expToAST(ctx._right)
             )

@@ -159,7 +159,7 @@ export class Interpreter {
     }
 
     runProgram(program: Program, call?: Expression): InterpreterResult | undefined {
-        if(program.checkStaticErrors().length > 0) {
+        if (program.checkStaticErrors().length > 0) {
             console.log("Program has errors")
             return undefined
         }
@@ -169,7 +169,7 @@ export class Interpreter {
             this.scope.push({
                 variables: new Map()
             })
-            if(this.traceOn) {
+            if (this.traceOn) {
                 this.trace = {
                     stack: this.cloneStackFrame(last(this.scope)),
                     children: [],
@@ -191,7 +191,7 @@ export class Interpreter {
             })
         } else {
             const main = this.procedures.find(p => p.name == "main" && p.parameters.length == 0)
-            if(!call && main)
+            if (!call && main)
                 call = new CallExpression(
                     new Range(0, 0, 1, 1, "main()"),
                     main,
@@ -199,7 +199,7 @@ export class Interpreter {
                     [],
                     false
                 )
-            if(!call)
+            if (!call)
                 return {
                     runtimeError: {
                         type: RuntimeErrorType.NoMainMethod,
@@ -346,7 +346,7 @@ export class Interpreter {
                 })
             } else {
                 const exp = this.evaluate(s.initializer as Expression)
-                if(s.initializer.isSimple())
+                if (s.initializer.isSimple())
                     this.addTrace(s.initializer, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 this.topScope().variables.set(s.name, {
                     name: s.name,
@@ -378,7 +378,7 @@ export class Interpreter {
             } else if (s.expression instanceof BinaryExpression && s.expression.right instanceof Variable && s.expression.right.declaration == s.variable) {
                 assVar.materialization = this.evaluate(s.expression.left).evaluation + " " + s.expression.operator + " " + paren(assVar?.materialization)
             } else {
-                if(s.expression.isSimple())
+                if (s.expression.isSimple())
                     this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
                 assVar.materialization = exp.materialization
             }
@@ -405,7 +405,7 @@ export class Interpreter {
                 )
 
             const exp = this.evaluate(s.expression)
-            if(s.expression.isSimple())
+            if (s.expression.isSimple())
                 this.addTrace(s.expression, false, false, exp.evaluation, exp.materialization, exp.uuid)
             arrayVal[index] = exp.evaluation
         } else if (s instanceof IfStatement) {
@@ -494,8 +494,8 @@ export class Interpreter {
             return "[" + value.map(e => this.prettyPrint(e)).join(", ") + "]"
         else if (typeof value == "object")
             return JSON.stringify(value)
-        else if(typeof value == "string")
-                return `"${value}"`
+        else if (typeof value == "string")
+            return `"${value}"`
         else if (value == null)
             return "null"
         else
@@ -582,61 +582,46 @@ export class Interpreter {
                 }
 
         } else if (e instanceof BinaryExpression) {
-            let evaluation = undefined
-            let materialization = undefined
-            if (['&&', '||'].includes(e.operator)) {
-                [evaluation, materialization] = this.handleLogical(e.left, e.right, e.operator)
-            } else {
-                const leftVal = this.evaluate(e.left);
-                const rightVal = this.evaluate(e.right);
+            const leftVal = this.evaluate(e.left);
+            const rightVal = this.evaluate(e.right);
 
-                if (ArithmeticExpression.validOperator(e.operator)) {
-                    if ((e.operator == '/' || e.operator == '%') && rightVal.evaluation === 0)
-                        this.addTraceRuntimeError(e, {
-                            type: RuntimeErrorType.DivisionByZero,
-                            message: "Division by zero",
-                            range: e.range
-                        })
+            // TODO to AST
+            // if ((e.operator == '/' || e.operator == '%') && rightVal.evaluation === 0)
+            //     this.addTraceRuntimeError(e, {
+            //         type: RuntimeErrorType.DivisionByZero,
+            //         message: "Division by zero",
+            //         range: e.range
+            //     })
 
-                    evaluation = this.handleArithmetic(
-                        e.left, leftVal,
-                        e.right, rightVal,
-                        e.operator);
+            try {
+                const result = e.evaluate(e.left, leftVal, e.right, rightVal);
 
-                    if (evaluation > 2147483647 || evaluation < -2147483648)
-                        this.addTraceRuntimeError(e, {
-                            type: RuntimeErrorType.NumberOverflow,
-                            message: "Number overflow",
-                            range: e.range
-                        })
-                } else if (RelationalExpression.validOperator(e.operator))
-                    evaluation = this.handleComparison(
-                        e.left, leftVal,
-                        e.right, rightVal,
-                        e.operator);
+                // TODO to AST?
 
-                const left = e.left.type == PrimitiveType.DOUBLE && Number.isInteger(leftVal.evaluation) ? leftVal.evaluation.toString() + ".0" : leftVal.evaluation
-                const right = e.right.type == PrimitiveType.DOUBLE && Number.isInteger(rightVal.evaluation) ? rightVal.evaluation.toString() + ".0" : rightVal.evaluation
-                materialization = left + " " + e.operator + " " + right;
+                if(typeof result.evaluation == "number" && (result.evaluation > 2147483647 || result.evaluation < -2147483648))
+                    this.addTraceRuntimeError(e, {
+                        type: RuntimeErrorType.NumberOverflow,
+                        message: "Number overflow",
+                        range: e.range
+                    })
+
+                this.addTrace(e, false, isReturn, result.evaluation, result.materialization)
+                return result
             }
-
-            if (evaluation === undefined)
-                throw {
-                    message: "Unsupported binary operator:" + e.operator,
-                    compilation: StaticErrorType.Unsupported,
-                    range: e.range,
-                    detail: "INTERPRETER-evaluate"
+            catch(err) {
+                this.addTraceRuntimeError(e, {
+                    type: (err as RuntimeError).type,
+                    message: (err as RuntimeError).message,
+                    range: e.range
+                })
+                return {
+                    evaluation: undefined,
+                    materialization: undefined
                 }
-
-            this.addTrace(e, false, isReturn, evaluation, materialization)
-            return {
-                evaluation,
-                materialization
             }
         } else if (e instanceof CallExpression) {
             return this.invocation(e as CallExpression, isReturn)
-        }
-        else if (e instanceof NewObjectExpression) {
+        } else if (e instanceof NewObjectExpression) {
             if (!(e.type instanceof TypeDeclaration))
                 throw new Error("Cannot instantiate a non-object type")
             const obj: any = {$type: e.type.name}
@@ -692,9 +677,7 @@ export class Interpreter {
                 materialization,
                 uuid: crypto.randomUUID()
             }
-        }
-
-        else if (e instanceof FieldAccessExpression) {
+        } else if (e instanceof FieldAccessExpression) {
             // TODO null check
             const objVal = this.evaluate(e.target)
             if (objVal.evaluation == null)
@@ -788,7 +771,7 @@ export class Interpreter {
                 }
             )
         const p = call.procedure
-        if(!p)
+        if (!p)
             return {
                 evaluation: undefined,
                 materialization: undefined
@@ -831,14 +814,13 @@ export class Interpreter {
         else
             mat = p.name + "(" + argValues.map(a => this.prettyPrint(a?.evaluation)).join(", ") + ")"
 
-        if(p.foreignCode) {
+        if (p.foreignCode) {
             this.addTrace(call, true, isReturn, undefined, mat, undefined, p.name)
             const foreignArgs = p.instance ? [thisVal, ...argValues] : argValues
             const foreignEval = p.foreignCode(foreignArgs)
             this.addCallTraceEnd(call, undefined, undefined)
             return foreignEval
-        }
-        else {
+        } else {
             this.scope.push({
                 variables
             })
@@ -848,7 +830,7 @@ export class Interpreter {
                 p.body?.statements?.forEach(s => this.execute(s));
             } catch (e: any) {
                 if ('evaluation' in e) {
-                    if(call.parent)
+                    if (call.parent)
                         this.addCallTraceEnd(call, e.evaluation, e.materialization)
                     this.scope.pop()
                     return e
@@ -863,7 +845,7 @@ export class Interpreter {
                 }
             }
             this.addTraceRange(p?.body?.endRange, false, false, undefined, undefined, undefined, "invocation-termination")
-            if(call.parent)
+            if (call.parent)
                 this.addCallTraceEnd(call, undefined, undefined)
             this.scope.pop()
             return {
@@ -872,100 +854,6 @@ export class Interpreter {
             }
         }
     }
-
-    private handleArithmetic(leftExp: Expression, leftVal: any, rightExp: Expression, rightVal: any, operator: string):
-        number {
-        let left = leftVal.evaluation;
-        let right = rightVal.evaluation;
-        switch (operator) {
-            case "+":
-                return left + right;
-            case "-":
-                return left - right;
-            case "*":
-                return left * right;
-            case "/":
-                if (leftExp.type != PrimitiveType.DOUBLE && rightExp.type != PrimitiveType.DOUBLE) // char and int operands use integer division
-                    return (left / right) | 0
-                else
-                    return left / right;
-            case "%":
-                return left % right;
-            default:
-                throw {
-                    range: leftExp.range,
-                    type: StaticErrorType.Unsupported,
-                    message: `Unsupported operator: " + operator`,
-                    detail: "INTERPRETER"
-                }
-        }
-    }
-
-    private handleComparison(leftExp: Expression, leftVal: any, rightExp: Expression, rightVal: any, operator: string):
-        boolean {
-        let left = leftVal.evaluation;
-        let right = rightVal.evaluation;
-
-        if (typeof left !== typeof right) {
-            throw {
-                range: leftExp.range,
-                type: StaticErrorType.TypeMismatch,
-                message: `Type mismatch: cannot compare ${left} with ${right}`,
-                detail: "INTERPRETER-handleComparison"
-            }
-        }
-
-        switch (operator) {
-            case "==":
-                return left === right;
-            case "!=":
-                return left !== right;
-            case ">":
-                return left > right;
-            case "<":
-                return left < right;
-            case ">=":
-                return left >= right;
-            case "<=":
-                return left <= right;
-            default:
-                throw {
-                    range: leftExp.range,
-                    type: StaticErrorType.Unsupported,
-                    message: `Unsupported operator: " + operator`,
-                    detail: "INTERPRETER-handleComparison"
-                }
-        }
-    }
-
-    private handleLogical(leftExp: Expression, rightExp: Expression, operator: string): [boolean, string] {
-        let leftVal = this.evaluate(leftExp).evaluation;
-        switch (operator) {
-            case "&&":
-                if (!leftVal)
-                    return [false, leftVal + " && ?"]
-                else {
-                    const rightVal = this.evaluate(rightExp).evaluation
-                    return [rightVal, leftVal + " && " + rightVal];
-                }
-            case "||":
-                if (leftVal)
-                    return [true, leftVal + " || ?"]
-                else {
-                    const rightVal = this.evaluate(rightExp).evaluation
-                    return [rightVal, leftVal + " || " + rightVal]
-                }
-
-            default:
-                throw {
-                    range: leftExp.range,
-                    type: StaticErrorType.Unsupported,
-                    message: `Unsupported operator: " + operator`,
-                    detail: "INTERPRETER-handleLogical"
-                }
-        }
-    }
-
 
     private defaultEvaluation(type: Type | undefined): ExpressionEval {
         if (type == PrimitiveType.INT || type == PrimitiveType.DOUBLE)

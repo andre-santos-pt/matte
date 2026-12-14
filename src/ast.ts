@@ -1,6 +1,8 @@
 import Range from "./Range";
 import {mark, markType} from "./antlr2ast";
-import {ExpressionEval} from "./Interpreter";
+import {ExpressionEval, RuntimeErrorType} from "./Interpreter";
+import {ParserRuleContext} from "antlr4";
+import JavaGrammarParser from "./generated/JavaGrammarParser";
 
 export class StaticError {
     range: Range;
@@ -710,13 +712,6 @@ export class ConditionalExpression extends Expression {
     }
 
     validate(errors: StaticError[]) {
-        // if (this.condition.type != PrimitiveType.BOOLEAN)
-        //     errors.push({
-        //         message: "Boolean expression expected (not " + markType(this.condition.type) + ")",
-        //         type: StaticErrorType.TypeMismatch,
-        //         range: this.condition.range as Range
-        //     })
-
         if (!checkTypeMismatch(errors, this.condition.range as Range, PrimitiveType.BOOLEAN, this.condition) &&
             !isSameType(this.trueCase.type, this.falseCase.type))
             errors.push({
@@ -795,22 +790,7 @@ export class CastExpression extends Expression {
     }
 }
 
-export abstract class BinaryExpression extends Expression {
-    operator: string;
-    left: Expression;
-    right: Expression;
 
-    protected constructor(range: Range, operator: string, left: Expression, right: Expression, type?: Type) {
-        super(range, type);
-        this.operator = operator;
-        this.left = left;
-        this.right = right;
-    }
-
-    getChildren(): Expression[] {
-        return [this.left, this.right]
-    }
-}
 
 
 export class ArrayLiteralExpression extends Expression {
@@ -921,7 +901,26 @@ export class ArrayLengthExpression extends Expression {
     }
 }
 
-export class ArithmeticExpression extends BinaryExpression {
+export abstract class BinaryExpression extends Expression {
+    operator: string;
+    left: Expression;
+    right: Expression;
+
+    protected constructor(range: Range, operator: string, left: Expression, right: Expression, type?: Type) {
+        super(range, type);
+        this.operator = operator;
+        this.left = left;
+        this.right = right;
+    }
+
+    getChildren(): Expression[] {
+        return [this.left, this.right]
+    }
+
+    abstract evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval
+}
+
+export abstract class ArithmeticExpression extends BinaryExpression {
     constructor(range: Range, operator: string, left: Expression, right: Expression) {
         const type =
             !isNumberType(left.type) || !isNumberType(right.type) ? undefined :
@@ -930,13 +929,6 @@ export class ArithmeticExpression extends BinaryExpression {
     }
 
     validate(errors: StaticError[]) {
-        if (!ArithmeticExpression.validOperator(this.operator))
-            errors.push({
-                message: "Invalid arithmetic operator " + mark(this.operator),
-                type: StaticErrorType.SyntaxError,
-                range: this.range as Range
-            })
-
         if (!isNumberType(this.left.type))
             errors.push({
                 message: "Number expected in the " + mark(this.operator) + " operation",
@@ -951,14 +943,69 @@ export class ArithmeticExpression extends BinaryExpression {
                 range: this.right.range as Range
             })
     }
+}
 
-    static validOperator(op: string) {
-        return op == '+' || op == '-' || op == '*' || op == '/' || op == '%'
+export class Addition extends ArithmeticExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " + " + rightEval.evaluation,
+            evaluation: leftEval.evaluation + rightEval.evaluation
+        };
     }
 }
 
+export class Division extends ArithmeticExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        if(rightEval.evaluation == 0)
+            throw {
+                type: RuntimeErrorType.DivisionByZero,
+                message: "Division by zero",
+                range: right.range
+            }
+        const evaluation = left.type != PrimitiveType.DOUBLE && right.type != PrimitiveType.DOUBLE
+            ? (leftEval.evaluation / rightEval.evaluation) | 0
+            : leftEval.evaluation / rightEval.evaluation
+        return {
+            materialization: leftEval.evaluation + " / " + rightEval.evaluation,
+            evaluation
+        };
+    }
+}
 
-export class RelationalExpression extends BinaryExpression {
+export class Remainder extends ArithmeticExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        if(rightEval.evaluation == 0)
+            throw {
+                type: RuntimeErrorType.DivisionByZero,
+                message: "Division by zero",
+                range: right.range
+            }
+        return {
+            materialization: leftEval.evaluation + " % " + rightEval.evaluation,
+            evaluation: leftEval.evaluation % rightEval.evaluation
+        };
+    }
+}
+
+export class Subtraction extends ArithmeticExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " - " + rightEval.evaluation,
+            evaluation: leftEval.evaluation - rightEval.evaluation
+        };
+    }
+}
+
+export class Multiplication extends ArithmeticExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " * " + rightEval.evaluation,
+            evaluation: leftEval.evaluation * rightEval.evaluation
+        };
+    }
+}
+
+export abstract class RelationalExpression extends BinaryExpression {
     constructor(range: Range, operator: string, left: Expression, right: Expression) {
         super(range, operator, left, right, PrimitiveType.BOOLEAN)
     }
@@ -1017,19 +1064,48 @@ export class RelationalExpression extends BinaryExpression {
     }
 }
 
-export class LogicalExpression extends BinaryExpression {
+export class Equality extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " == " + rightEval.evaluation, evaluation: leftEval.evaluation === rightEval.evaluation };
+    }
+}
+
+export class Inequality extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " != " + rightEval.evaluation, evaluation: leftEval.evaluation !== rightEval.evaluation };
+    }
+}
+
+export class LessThan extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " < " + rightEval.evaluation, evaluation: leftEval.evaluation < rightEval.evaluation };
+    }
+}
+
+export class LessThanOrEqual extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " <= " + rightEval.evaluation, evaluation: leftEval.evaluation <= rightEval.evaluation };
+    }
+}
+
+export class GreaterThan extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " > " + rightEval.evaluation, evaluation: leftEval.evaluation > rightEval.evaluation };
+    }
+}
+
+export class GreaterThanOrEqual extends RelationalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return { materialization: leftEval.evaluation + " >= " + rightEval.evaluation, evaluation: leftEval.evaluation >= rightEval.evaluation };
+    }
+}
+
+export abstract class LogicalExpression extends BinaryExpression {
     constructor(range: Range, operator: string, left: Expression, right: Expression) {
         super(range, operator, left, right, PrimitiveType.BOOLEAN)
     }
 
     validate(errors: StaticError[]) {
-        if (!LogicalExpression.validOperator(this.operator))
-            errors.push({
-                message: "Invalid relational operator " + mark(this.operator),
-                type: StaticErrorType.SyntaxError,
-                range: this.range as Range
-            })
-
         if (!isBooleanType(this.left.type))
             errors.push({
                 message: "Boolean expected (not " + markType(this.left.type) + ")",
@@ -1044,9 +1120,32 @@ export class LogicalExpression extends BinaryExpression {
                 range: this.right.range as Range
             })
     }
+}
 
-    static validOperator(op: string) {
-        return op == '&&' || op == '||'
+export class Conjunction extends LogicalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " && " + rightEval.evaluation,
+            evaluation: leftEval.evaluation && rightEval.evaluation
+        };
+    }
+}
+
+export class Disjunction extends LogicalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " || " + rightEval.evaluation,
+            evaluation: leftEval.evaluation || rightEval.evaluation
+        };
+    }
+}
+
+export class Xor extends LogicalExpression {
+    evaluate(left: Expression, leftEval: ExpressionEval, right: Expression, rightEval: ExpressionEval): ExpressionEval {
+        return {
+            materialization: leftEval.evaluation + " ^ " + rightEval.evaluation,
+            evaluation: leftEval.evaluation !== rightEval.evaluation
+        };
     }
 }
 
@@ -1078,7 +1177,6 @@ export class CallExpression extends Expression {
                 range: this.procedureNameRange ?? this.range as Range
             })
     }
-
 }
 
 export class NewObjectExpression extends Expression {

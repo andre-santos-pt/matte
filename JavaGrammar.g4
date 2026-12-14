@@ -86,6 +86,7 @@ exp:
     | call                                      # callExpr
     | left=exp AND right=exp                    # andExpr
     | left=exp OR right=exp                     # orExpr
+    | left=exp XOR right=exp                    # xorExpr
     | ID                                        # idExpr
     | INT                                       # intExpr
     | DOUBLE                                    # doubleExpr
@@ -186,6 +187,7 @@ LTE_MIS: '=<' ;
 NOT: '!' ;
 AND: '&&';
 OR: '||';
+XOR: '^';
 
 COMMA: ',' ;
 TERM: ';' ;
