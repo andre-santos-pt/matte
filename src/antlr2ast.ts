@@ -40,7 +40,8 @@ import JavaGrammarParser, {
     InstanceCallStatementContext,
     IntExprContext,
     IntLiteralContext,
-    MethodContext, ModuleCallLiteralContext,
+    MethodContext,
+    ModuleCallLiteralContext,
     NewCallLiteralContext,
     NullExprContext,
     NullLiteralContext,
@@ -79,7 +80,9 @@ import {
     ConditionalExpression,
     Declaration,
     DoubleLiteral,
-    Expression, ExtensionProcedure, ExtensionType,
+    Expression,
+    ExtensionProcedure,
+    ExtensionType,
     FieldAccessExpression,
     IfStatement,
     IntLiteral,
@@ -1577,8 +1580,12 @@ function checkArgs(ctx: ParserRuleContext[], args: Expression[], proc: Procedure
     for (let index = 0; index < args.length; index++) {
         const arg = args[index];
         const parameter = proc.parameters[index + parameterOffset];
-        if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression && arg.getChildren().length == 0)
+        if (parameter.type instanceof ArrayType && arg instanceof ArrayLiteralExpression &&
+            arg.getChildren().every(e => e instanceof ArrayLiteralExpression && e.isEmpty()))
             arg.type = parameter.type;
+
+        else if(parameter.type instanceof ArrayType && (parameter.type as ArrayType).componentType == PrimitiveType.DOUBLE && arg.type instanceof ArrayType && (arg.type as ArrayType).componentType == PrimitiveType.INT)
+            arg.type = parameter.type
 
         if (!typeCompatibleWith(arg.type, parameter.type))
             return {

@@ -133,15 +133,24 @@ if (candidates.length < 10)
     throw new Error(`Expected at least 10 runnable test cases, found ${candidates.length}`);
 
 const selected = randomSample(candidates, 10);
-const sample = [candidates.find(c => c.exercise.id == "nextLetter")!]
+const sample = candidates.filter(c => c.exercise.id == "longestLineLength")
 
 const totalFile = exercises.length
 const total = new Set(candidates.map(c => c.exercise.id)).size
 
+function pretty(v: any): string {
+    if(Array.isArray(v))
+        return "[" + v.map(e => pretty(e)).join(", ") + "]"
+    else if(typeof v === "object")
+        return JSON.stringify(v)
+    else if (typeof v === "string")
+        return "\"" + v.toString() + "\""
+    else
+        return v.toString()
+}
 describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () => {
-    console.log( + " exercises " + sample.length)
     for (const {moduleTitle, exercise, test: paddleTest} of candidates) {
-        it(`${moduleTitle} / ${exercise.id} / ${JSON.stringify(paddleTest.args)}`, () => {
+        it(`${moduleTitle} | ${exercise.id}(${paddleTest.args.map(e => pretty(e)).join(", ")})`, () => {
             const compiler = new JavaCompiler();
             const compilation = compiler.compile(exercise.solutions[0]);
             if(compilation.errors.length > 0) {
@@ -167,7 +176,6 @@ describe("Paddle tests (" + total + " exercises out of " + totalFile + ")", () =
                 const callName = getTestCallName(exercise, paddleTest, program);
                 if (!callName)
                     throw new Error("No function name available for test call");
-                console.log(`${callName}(${args})`)
                 const compiledCall = compiler.compileCall(
                     program,
                     `${callName}(${args})`

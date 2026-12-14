@@ -817,7 +817,7 @@ export class ArrayLiteralExpression extends Expression {
     elements: Expression[];
 
     constructor(range: Range, elements: Expression[]) {
-        const types = [...new Set(elements.map(e => e.type))]
+        const types = [...new Set(elements.map(e => e.type).filter(t => !(t instanceof ArrayType && t.componentType == undefined)))]
         const commontype = types.find(t => types.filter(x => typeCompatibleWith(x, t)).length == types.length)
 
         super(range, new ArrayType(commontype));
@@ -825,6 +825,10 @@ export class ArrayLiteralExpression extends Expression {
             this.elements = elements.map(e => e instanceof IntLiteral ? new DoubleLiteral(e.range, e.value) : e);
         else
             this.elements = elements;
+    }
+
+    isEmpty(): boolean {
+        return this.elements.length == 0
     }
 
     validate(errors: StaticError[]) {

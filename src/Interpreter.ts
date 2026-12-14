@@ -590,10 +590,7 @@ export class Interpreter {
                 const leftVal = this.evaluate(e.left);
                 const rightVal = this.evaluate(e.right);
 
-                if (e.operator == '+' && (typeof leftVal.evaluation === "string" || typeof rightVal.evaluation === "string"))
-                    evaluation = leftVal.evaluation.toString() + rightVal.evaluation.toString()
-
-                else if (ArithmeticExpression.validOperator(e.operator)) {
+                if (ArithmeticExpression.validOperator(e.operator)) {
                     if ((e.operator == '/' || e.operator == '%') && rightVal.evaluation === 0)
                         this.addTraceRuntimeError(e, {
                             type: RuntimeErrorType.DivisionByZero,
