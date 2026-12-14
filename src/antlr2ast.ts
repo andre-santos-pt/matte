@@ -100,6 +100,8 @@ import {
     IfStatement,
     IntLiteral,
     LogicalExpression,
+    LogicalNot,
+    Negation,
     NewObjectExpression,
     NullLiteral,
     PrimitiveType,
@@ -1068,12 +1070,12 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         else if (ctx instanceof NullExprContext)
             return new NullLiteral(this.rangeContext(ctx))
 
-        else if (ctx instanceof UnaryOpContext)
-            return new UnaryExpression(
-                this.rangeContext(ctx),
-                ctx.uop().getText(),
-                this.expToAST(ctx._target)
-            )
+        else if (ctx instanceof UnaryOpContext) {
+            const expression = this.expToAST(ctx._target)
+            return ctx.uop().getText() == "-"
+                ? new Negation(this.rangeContext(ctx), expression)
+                : new LogicalNot(this.rangeContext(ctx), expression)
+        }
 
         else if (ctx instanceof BinaryOpAddContext) {
             const left = this.expToAST(ctx._left)

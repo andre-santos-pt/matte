@@ -557,47 +557,18 @@ export class Interpreter {
             return {evaluation, materialization};
         } else if (e instanceof UnaryExpression) {
             const expVal = this.evaluate(e.expression);
-            if (e.operator === "-") {
-                const evaluation = -expVal.evaluation;
-                const materialization = "-(" + expVal.materialization + ")";
-                this.addTrace(e, false, isReturn, evaluation, materialization);
-                return {
-                    evaluation,
-                    materialization
-                }
-            } else if (e.operator === "!") {
-                const evaluation = !expVal.evaluation;
-                const materialization = "!(" + expVal.materialization + ")";
-                this.addTrace(e, false, isReturn, evaluation, materialization);
-                return {
-                    evaluation,
-                    materialization
-                }
-            } else
-                throw {
-                    message: "Unsupported unary operator:" + e.operator,
-                    compilation: StaticErrorType.Unsupported,
-                    range: e.range,
-                    detail: "INTERPRETER-evaluate"
-                }
+            const result = e.evaluate(e.expression, expVal);
+            this.addTrace(e, false, isReturn, result.evaluation, result.materialization);
+            return result
 
         } else if (e instanceof BinaryExpression) {
             const leftVal = this.evaluate(e.left);
             const rightVal = this.evaluate(e.right);
 
-            // TODO to AST
-            // if ((e.operator == '/' || e.operator == '%') && rightVal.evaluation === 0)
-            //     this.addTraceRuntimeError(e, {
-            //         type: RuntimeErrorType.DivisionByZero,
-            //         message: "Division by zero",
-            //         range: e.range
-            //     })
-
             try {
                 const result = e.evaluate(e.left, leftVal, e.right, rightVal);
 
                 // TODO to AST?
-
                 if(typeof result.evaluation == "number" && (result.evaluation > 2147483647 || result.evaluation < -2147483648))
                     this.addTraceRuntimeError(e, {
                         type: RuntimeErrorType.NumberOverflow,

@@ -725,22 +725,37 @@ export class ConditionalExpression extends Expression {
     }
 }
 
-export class UnaryExpression extends Expression {
+export abstract class UnaryExpression extends Expression {
     operator: string;
     expression: Expression;
 
-    constructor(range: Range, operator: string, expression: Expression) {
-        const type = operator == "-" && isNumberType(expression.type) ?
-            (expression.type == PrimitiveType.CHAR ? PrimitiveType.INT : expression.type) :
-            operator == "!" && expression.type == PrimitiveType.BOOLEAN ? PrimitiveType.BOOLEAN : undefined
+    protected constructor(range: Range, operator: string, expression: Expression, type?: Type) {
         super(range, type);
         this.operator = operator;
         this.expression = expression;
     }
 
-    // TODO review detail field
+    getChildren(): Expression[] {
+        return [this.expression]
+    }
+
+    abstract evaluate(expression: Expression, expressionEval: ExpressionEval): ExpressionEval
+}
+
+export class Negation extends UnaryExpression {
+    constructor(range: Range, expression: Expression) {
+        super(
+            range,
+            "-",
+            expression,
+            isNumberType(expression.type)
+                ? (expression.type == PrimitiveType.CHAR ? PrimitiveType.INT : expression.type)
+                : undefined
+        );
+    }
+
     validate(errors: StaticError[]) {
-        if (this.operator == "-" && !isNumberType(this.expression.type))
+        if (!isNumberType(this.expression.type))
             errors.push({
                 message: "Unary operator - can only be applied to numeric expressions",
                 type: StaticErrorType.IncompatibleType,
@@ -749,10 +764,25 @@ export class UnaryExpression extends Expression {
                     hint: "The expression " + mark(this.expression.range?.text ?? "") + " is of type " + markType(this.expression.type)
                 }
             })
+    }
 
-        else if (this.operator == "!" && this.expression.type !== PrimitiveType.BOOLEAN)
+    evaluate(expression: Expression, expressionEval: ExpressionEval): ExpressionEval {
+        return {
+            evaluation: -expressionEval.evaluation,
+            materialization: "-(" + expressionEval.materialization + ")"
+        };
+    }
+}
+
+export class LogicalNot extends UnaryExpression {
+    constructor(range: Range, expression: Expression) {
+        super(range, "!", expression, expression.type === PrimitiveType.BOOLEAN ? PrimitiveType.BOOLEAN : undefined);
+    }
+
+    validate(errors: StaticError[]) {
+        if (this.expression.type !== PrimitiveType.BOOLEAN)
             errors.push({
-                message: "Unary operator - can only be applied to boolean expressions",
+                message: "Unary operator ! can only be applied to boolean expressions",
                 type: StaticErrorType.IncompatibleType,
                 range: this.expression.range as Range,
                 detail: {
@@ -761,8 +791,11 @@ export class UnaryExpression extends Expression {
             })
     }
 
-    getChildren(): Expression[] {
-        return [this.expression]
+    evaluate(expression: Expression, expressionEval: ExpressionEval): ExpressionEval {
+        return {
+            evaluation: !expressionEval.evaluation,
+            materialization: "!" + expressionEval.materialization
+        };
     }
 }
 
