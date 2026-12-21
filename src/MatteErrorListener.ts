@@ -132,11 +132,15 @@ export class MatteErrorListener extends ErrorListener<any> {
         }
     }
 
-    getParseErrors(tokens: CommonTokenStream) {
+    getParseErrors(tokens: CommonTokenStream, bracketMatching: boolean) {
+        let errors: StaticError[] = this.errors
         if(isTokenFlagEnabled())
-            return [...this.errors,... this.checkTokenMisconceptions(tokens)]
-        else
-            return this.errors
+            errors = [...this.errors,... this.checkTokenMisconceptions(tokens)]
+
+        if(bracketMatching)
+            errors.push(...checkBracketMatching(tokens))
+
+        return errors
     }
 
     getOffsetFromLineCol(line: number, column: number): number {
@@ -205,7 +209,7 @@ const miscTypes: Record<number, number> = Object.fromEntries(
         })
 );
 
-export function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
+function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
     // 1. Force the lazy token stream to populate its internal array completely
     tokens.fill();
 

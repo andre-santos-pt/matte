@@ -121,8 +121,8 @@ export function assertNotCompile(code: string): StaticError[] {
 
 export function assertCompileError(code: string, errorType: StaticErrorType, compiler: Compiler = new JavaCompiler()) {
     const compilation = compiler.compile(code)
-   // assert(compilation.errors.some(e => e.type === errorType), "compilation error expected: " + errorType)
-    assert.deepEqual(compilation.errors.map(e => e.type), [errorType])
+    assert(compilation.errors.some(e => e.type === errorType), "compilation error expected: " + errorType)
+    //assert.deepEqual(compilation.errors.map(e => e.type), [errorType])
 }
 
 

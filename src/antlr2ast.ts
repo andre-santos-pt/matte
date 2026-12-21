@@ -135,7 +135,6 @@ import {
 import {last} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {
-    checkBracketMatching,
     MatteErrorListener
 } from "./MatteErrorListener";
 
@@ -182,7 +181,7 @@ export class JavaCompiler implements Compiler {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
         let callCtx = parser.expCall()
 
-        let parseErrors = errorListener.getParseErrors(tokens)
+        let parseErrors = errorListener.getParseErrors(tokens, this.checkBracketMatching)
         if (parseErrors.length != 0) {
             const err = parseErrors[0];
             return new StaticError(
@@ -257,16 +256,9 @@ function getTokenStreamAndParser(input: string): [CommonTokenStream, MatteErrorL
 function buildAST(source: string, baseProgram?: Program, tokenMisconceptions: boolean = true, bracketMatching: boolean = true): CompilationResult {
     globalThis.tokenMisconceptions = tokenMisconceptions
     const [tokens, errorListener, parser] = getTokenStreamAndParser(source)
-    if (bracketMatching) {
-        const bracketErrors = checkBracketMatching(tokens)
-        if (bracketErrors.length != 0)
-            return {
-                errors: bracketErrors
-            }
-    }
 
     let unit = parser.unit()
-    let parseErrors = errorListener.getParseErrors(tokens)
+    let parseErrors = errorListener.getParseErrors(tokens, bracketMatching)
     if (parseErrors.length != 0)
         return {
             errors: parseErrors
