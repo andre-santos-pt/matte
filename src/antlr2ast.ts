@@ -136,7 +136,6 @@ import {last} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {
     checkBracketMatching,
-    checkTokenMisconceptions,
     MatteErrorListener
 } from "./MatteErrorListener";
 
@@ -172,7 +171,7 @@ export class JavaCompiler implements Compiler {
             Array.from(this.baseProgram.typeDeclarations)
         )
         try {
-            return buildAST(source, base, this.checkTokenMisconceptions, this.checkBracketMatching)
+            return buildAST(source, base, this.checkBracketMatching)
         } catch (e: any) {
             console.error(e.stack)
             throw e
@@ -182,8 +181,10 @@ export class JavaCompiler implements Compiler {
     compileCall(program: Program, call: string): Expression | StaticError {
         const [tokens, errorListener, parser] = getTokenStreamAndParser(call)
         let callCtx = parser.expCall()
-        if (errorListener.errors.length > 0) {
-            const err = errorListener.errors[0];
+
+        let parseErrors = errorListener.getParseErrors(tokens)
+        if (parseErrors.length != 0) {
+            const err = parseErrors[0];
             return new StaticError(
                 err.range ?? new Range(0, call.length, 1, 1, call),
                 err.type ?? StaticErrorType.SyntaxError,
@@ -254,6 +255,7 @@ function getTokenStreamAndParser(input: string): [CommonTokenStream, MatteErrorL
 
 
 function buildAST(source: string, baseProgram?: Program, tokenMisconceptions: boolean = true, bracketMatching: boolean = true): CompilationResult {
+    globalThis.tokenMisconceptions = tokenMisconceptions
     const [tokens, errorListener, parser] = getTokenStreamAndParser(source)
     if (bracketMatching) {
         const bracketErrors = checkBracketMatching(tokens)
@@ -262,18 +264,12 @@ function buildAST(source: string, baseProgram?: Program, tokenMisconceptions: bo
                 errors: bracketErrors
             }
     }
-    if (tokenMisconceptions) {
-        const miscErrors = checkTokenMisconceptions(tokens)
-        if (miscErrors.length != 0)
-            return {
-                errors: miscErrors
-            }
-    }
 
     let unit = parser.unit()
-    if (errorListener.errors.length != 0)
+    let parseErrors = errorListener.getParseErrors(tokens)
+    if (parseErrors.length != 0)
         return {
-            errors: errorListener.errors
+            errors: parseErrors
         }
     const visitor = new TreeVisitor(tokens, baseProgram)
     visitor.visitUnit(unit)

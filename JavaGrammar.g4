@@ -1,5 +1,9 @@
 grammar JavaGrammar;
 
+@lexer::header {
+import {isTokenFlagEnabled} from "../MatteErrorListener";
+}
+
 unit: ((class | record | method)+ | script) EOF ;
 
 script: statement+ ;
@@ -117,7 +121,7 @@ PLUS | MINUS;
 bopRel:
 EQ | NEQ
 |GT  | GTE | LT | LTE
-|GTE_MIS | LTE_MIS;
+|GTE_MIS | LTE_MIS | NEQ_MIS;
 
 expCall:
     expLiteral EOF;
@@ -157,32 +161,32 @@ RBRACK: ']' ;
 ASSIGN: '=' ;
 
 PLUS_ASSIGN: '+=' ;
-PLUS_ASSIGN_MIS: '=+' ;
+PLUS_ASSIGN_MIS: {isTokenFlagEnabled()}? '=+' ;
 
 MINUS_ASSIGN: '-=' ;
 
 MULT_ASSIGN: '*=' ;
-MULT_ASSIGN_MIS: '=*' ;
+MULT_ASSIGN_MIS: {isTokenFlagEnabled()}? '=*' ;
 
 DIV_ASSIGN: '/=' ;
-DIV_ASSIGN_MIS: '=/' ;
+DIV_ASSIGN_MIS: {isTokenFlagEnabled()}? '=/' ;
 
 MOD_ASSIGN: '%=' ;
-MOD_ASSIGN_MIS: '=%' ;
+MOD_ASSIGN_MIS: {isTokenFlagEnabled()}? '=%' ;
 
 
 
 EQ: '==' ;
 NEQ: '!=' ;
-NEQ_MIS: '=!' ;
+NEQ_MIS: {isTokenFlagEnabled()}? '=!' ;
 
 GT: '>' ;
 GTE: '>=' ;
-GTE_MIS: '=>' ;
+GTE_MIS: {isTokenFlagEnabled()}? '=>' ;
 
 LT: '<' ;
 LTE: '<=' ;
-LTE_MIS: '=<' ;
+LTE_MIS: {isTokenFlagEnabled()}? '=<';
 
 NOT: '!' ;
 AND: '&&';

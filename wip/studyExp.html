@@ -39,38 +39,67 @@
 
 <main>
     <div class="slide" role="group" aria-label="Instruções">
-       Serão apresentados 10 cenários com código Java que tem um erro de compilação marcado com um sublinhado vermelho, tal como no exemplo em baixo.
+        Serão apresentados 10 cenários com código Java que tem um erro de
+        compilação marcado com um sublinhado vermelho, tal como no exemplo em
+        baixo.
         <matte-ace norun study>
             int i = 10$;
         </matte-ace>
 
         <ul>
-            <li>Ao colocar o cursor na região sublinhada é possível ver a mensagem de erro; experimenta no código acima.</li>
-            <li>O erro deve-se ao símbolo '$' não ser válido; corrige o erro, e verás que o sublinhado desaparece.</li>
+            <li>Ao colocar o cursor na região sublinhada é possível ver a
+                mensagem de erro; experimenta no código acima.
+            </li>
+            <li>O erro deve-se ao símbolo '$' não ser válido; corrige o erro, e
+                verás que o sublinhado desaparece.
+            </li>
         </ul>
 
-        Este primeiro cenário foi de aquecimento. Antes de começar as tarefas, indica por favor o teu número de estudante, e se realizaste a tarefa de aquecimento com sucesso ou se não conseguiste.
+        Este primeiro cenário foi de aquecimento. Antes de começar as tarefas,
+        indica por favor o teu número de estudante, e se realizaste a tarefa de
+        aquecimento com sucesso ou se não conseguiste. Esta pergunta também será feita a cada tarefa que se segue.
         <br><br>
         <b>Número de estudante:</b>
-        <input id="studentid" type="number" min="90000" max="200000" step="1" value="100000" required/><br><br>
+        <input id="studentid" type="number" min="90000" max="200000" step="1"
+               value="100000" required/><br><br>
+        <label>
+            <input id="condition" type="checkbox">
+            <b>Grupo A</b>
+        </label>
     </div>
 
-    <div class="slide" role="group" aria-label="Step 1">
-        Função obter o número absoluto de um inteiro.
+    <div class="slide" role="group">
+        <matte-ace norun study>
+            boolean isDigit(int n) {
+            return n =< 0 && n => 9;
+            }
+        </matte-ace>
+    </div>
+
+    <div class="slide" role="group">
+        <matte-ace norun study>
+            boolean isOdd(int n) {
+                return n % 2 =! 0;
+            }
+        </matte-ace>
+    </div>
+
+    <div class="slide" role="group">
         <matte-ace norun study>
             int abs(int n) {
                 if(n < 0) {
                     return -n;
-                }
+
                 else {
                     return n;
                 }
+            }
         </matte-ace>
     </div>
 
-    <div class="slide" role="group" aria-label="Step 1">
+    <div class="slide" role="group">
         <matte-ace norun study>
-            int average(double[] array) {
+            int average(int[] array) {
                 double sum = 0;
                 for (int i = 0; i < array.length; i++) {
                     sum = sum + array[i];
@@ -81,50 +110,21 @@
     </div>
 
 
-    <div class="slide" role="group" aria-label="Step 2" hidden>
+
+
+    <div class="slide" role="group">
         <matte-ace norun study>
-            boolean isDigit(int n) {
-                return n =< 0 && n => 9;
+            int average(double[] array) {
+            double sum = 0;
+            i = 0;
+            while (i < array.length) {
+            sum = sum + array[i];
+            i++;
+            }
+            return sum;
             }
         </matte-ace>
     </div>
-    <!--
-     <div class="slide" role="group" aria-label="Step 3" hidden>
-         <h2>Step 2: Assigning a value</h2>
-         <p>Here, <code>b</code> is assigned a value before it has been declared.
-             Add a declaration for <code>b</code>.</p>
-         <matte-ace>
-             int average(double[] array) {
-                 double sum = 0;
-                 i = 0;
-                 while (i < array.length) {
-                     sum = sum + array[i];
-                     i++;
-                 }
-                 return sum;
-             }
-         </matte-ace>
-     </div>
-
-     <div class="slide" role="group" aria-label="Step 4" hidden>
-         <matte-ace norun study>
-             int round(double value) {
-                 return (int) value + .5;
-             }
-         </matte-ace>
-     </div>
-
-     <div class="slide" role="group" aria-label="Step 4" hidden>
-         <matte-ace norun study>
-             void invert(int[] array) {
-                 int[] inv = new int[array];
-                 for(int i = 0; i < array.length; i++)
-                     inv[i] = array[array.length - 1 - i];
-                 return inv;
-             }
-         </matte-ace>
-     </div>
-     -->
 </main>
 
 <fieldset>
@@ -140,22 +140,153 @@
 </fieldset>
 
 <nav class="slide-controls" aria-label="Study steps">
-  <!--<button id="previous" type="button" aria-label="Previous step">Anterior
-    </button>
-    <label for="step-slider">Step <span id="step-number">1</span> of <span
-            id="step-count"></span></label>
-    <input id="step-slider" type="range" min="1" value="1" step="1"
-           aria-label="Choose a study step">
-           -->
     <button id="next" type="button" aria-label="Next step">Próximo</button>
     <button id="finish" type="button" aria-label="Terminar" hidden>Terminar</button>
 </nav>
 
 <script>
     const ENDPOINT = "https://script.google.com/macros/s/AKfycbzysHZpV7q73g7Bhb6tiEz-Q4m6s8-PAyDof9t56fPlHiwUV6ePefy5G3qCQko-aH5J/exec";
-    const condition = Math.random() < .5;
+    const conditionInput = document.getElementById("condition");
+    let condition = conditionInput.checked;
     const slides = Array.from(document.querySelectorAll(".slide"));
-    document.getElementById("title").innerHTML += " (" + condition +")"
+    let editors = [];
+    const total = slides.length - 1;
+    let current = 0;
+    let startTime = new Date().getTime();
+    let tasksRecord = [];
+    let studyFinished = false;
+
+    function study_matte(editor) {
+        editors.push(editor);
+        editor.hideSettingsButton();
+    }
+
+    function applyConditions() {
+        editors.forEach((editor, i) => {
+            if (i % 2 === 0 && condition ||
+                i % 2 !== 0 && !condition) {
+                console.log("disable " + i)
+                editor.disable("compilationhints");
+                editor.disable("secondarymarks");
+                editor.compiler.checkTokenMisconceptions = false
+                editor.compiler.checkBracketMatching = false
+            }
+            else {
+                editor.enable("compilationhints");
+                editor.enable("secondarymarks");
+                editor.compiler.checkTokenMisconceptions = true
+                editor.compiler.checkBracketMatching = true
+            }
+            editor.checkCompilation(false)
+        })
+    }
+
+    window.addEventListener("load", () => {
+        Array.from(document.querySelectorAll("matte-ace")).forEach((s, i) => {
+            if (!s.hasAttribute("study"))
+                console.error("tarefa sem tag study (" + i + ")")
+        })
+        applyConditions()
+    });
+
+    window.addEventListener("beforeunload", event => {
+        if (!studyFinished) {
+            event.preventDefault();
+            event.returnValue = "";
+        }
+    });
+
+    const next = document.querySelector("#next");
+    const finish = document.querySelector("#finish");
+
+    const answers = Array.from(document.querySelectorAll('input[name="res"]'));
+    const studentIdInput = document.getElementById("studentid");
+
+    conditionInput.addEventListener("change", () => {
+        condition = conditionInput.checked;
+        applyConditions();
+    });
+
+    function updateNext() {
+        const answerSelected = answers.some(answer => answer.checked);
+        const studentIdValid = current !== 0 || studentIdInput.checkValidity();
+        next.disabled = current === total || !answerSelected || !studentIdValid;
+        if (answers.some(answer => answer.checked) && current === total)
+            document.getElementById("finish").hidden = false
+
+    }
+
+    answers.forEach(answer => answer.addEventListener("change", updateNext));
+    studentIdInput.addEventListener("input", updateNext);
+
+    next.addEventListener("click", () => {
+        recordTask();
+        showStep(current + 1)
+    });
+
+    finish.addEventListener("click", () => {
+        if (!studentIdInput.reportValidity())
+            return;
+
+        recordTask();
+        const endTime = new Date().getTime();
+        const studentId = Number(studentIdInput.value);
+        const result = {
+            studentId,
+            condition,
+            startTime,
+            endTime,
+            tasks: tasksRecord
+        }
+        console.log(result);
+        studyFinished = true;
+        sendResult(result);
+        slides[current].hidden = true;
+        document.querySelector("fieldset").hidden = true;
+        finish.disabled = true;
+        document.getElementById("title").innerText = "Obrigado pela participação!";
+
+    });
+
+    function showStep(s) {
+        const index = Number(s);
+        slides.forEach((slide, slideIndex) => {
+            slide.hidden = slideIndex !== index;
+        });
+        answers.forEach(answer => {
+            answer.checked = false;
+        });
+        current = s
+        updateNext();
+        if (current !== 0)
+            document.getElementById("title").innerText = "Tarefa " + current + "/" + total;
+    }
+    showStep(current);
+
+    function recordTask() {
+        const taskTime = new Date().getTime();
+        const code = editors[current].getCodeToCompile();
+        const compilation = window.compile(code);
+        tasksRecord.push({
+            step: current,
+            code,
+            compileErrors: compilation.errors.length !== 0 ? compilation.errors : undefined,
+            ok: answers.find(answer => answer.checked).value === "ok",
+            time: taskTime
+        })
+    }
+
+    function triggerDownload(result) {
+        const file = new Blob([JSON.stringify(result, null, 2)], {
+            type: "application/json"
+        });
+        const downloadUrl = URL.createObjectURL(file);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = downloadUrl;
+        downloadLink.download = "study-result.json";
+        downloadLink.click();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+    }
 
     function sendResult(result) {
         fetch(ENDPOINT, {
@@ -176,121 +307,6 @@
             document.getElementById("title").after(msg)
         });
     }
-
-    let editors = [];
-    function study_matte(editor) {
-        editors.push(editor);
-        editor.hideSettingsButton()
-        if(editors.length % 2 === 0 && condition) {
-            editor.disable("compilationhints")
-            editor.disable("secondarymarks")
-            console.log("disable " + editors.length)
-        }
-        else if(editors.length % 2 !== 0 && !condition) {
-            editor.disable("compilationhints")
-            editor.disable("secondarymarks")
-            console.log("disable " + editors.length)
-        }
-    }
-
-    const total = slides.length - 1;
-    let current = 0;
-    let startTime = new Date().getTime();
-    let tasksRecord = [];
-    let studyFinished = false;
-
-    window.addEventListener("beforeunload", event => {
-        if (!studyFinished) {
-            event.preventDefault();
-            event.returnValue = "";
-        }
-    });
-
-    const next = document.querySelector("#next");
-    const finish = document.querySelector("#finish");
-    const obrigado = document.querySelector("#obrigado");
-
-    const answers = Array.from(document.querySelectorAll('input[name="res"]'));
-    const studentIdInput = document.getElementById("studentid");
-
-    function updateNext() {
-        const answerSelected = answers.some(answer => answer.checked);
-        const studentIdValid = current !== 0 || studentIdInput.checkValidity();
-        next.disabled = current === total || !answerSelected || !studentIdValid;
-        if(answers.some(answer => answer.checked) && current === total)
-            document.getElementById("finish").hidden = false
-
-    }
-    answers.forEach(answer => answer.addEventListener("change", updateNext));
-    studentIdInput.addEventListener("input", updateNext);
-
-    function showStep(s) {
-        const index = Number(s);
-        slides.forEach((slide, slideIndex) => {
-            slide.hidden = slideIndex !== index;
-        });
-        answers.forEach(answer => {
-            answer.checked = false;
-        });
-        current = s
-        updateNext();
-        if(current !== 0)
-            document.getElementById("title").innerText = "Tarefa " + current + "/" + total;
-    }
-
-    function recordTask() {
-        const taskTime = new Date().getTime();
-        const code = editors[current].getCodeToCompile();
-        const compilation = compile(code);
-        tasksRecord.push({
-            step: current,
-            code,
-            compileErrors: compilation.errors.length !== 0 ? compilation.errors : undefined,
-            ok: answers.find(answer => answer.checked).value === "ok",
-            time: taskTime
-        })
-    }
-
-    next.addEventListener("click", () => {
-        recordTask();
-        showStep(current+1)
-    });
-
-    function triggerDownload(result) {
-        const file = new Blob([JSON.stringify(result, null, 2)], {
-            type: "application/json"
-        });
-        const downloadUrl = URL.createObjectURL(file);
-        const downloadLink = document.createElement("a");
-        downloadLink.href = downloadUrl;
-        downloadLink.download = "study-result.json";
-        downloadLink.click();
-        setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
-    }
-
-    finish.addEventListener("click", () => {
-        if (!studentIdInput.reportValidity())
-            return;
-
-        recordTask();
-        const endTime = new Date().getTime();
-        const studentId = Number(studentIdInput.value);
-        const result = {
-            studentId,
-            startTime,
-            endTime,
-            tasks: tasksRecord
-        }
-        console.log(result);
-        studyFinished = true;
-        sendResult(result);
-        slides[current].hidden = true;
-        document.querySelector("fieldset").hidden = true;
-        finish.disabled = true;
-        document.getElementById("title").innerText = "Obrigado pela participação!";
-
-    });
-    showStep(current);
 </script>
 </body>
 </html>

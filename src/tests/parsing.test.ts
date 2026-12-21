@@ -2,7 +2,7 @@ import {StaticErrorType} from "../ast";
 
 import assert from "assert";
 import {JavaCompiler} from "../antlr2ast";
-import {compileAssert} from "./utils";
+import {assertCompileError, compileAssert} from "./utils";
 
 describe('Matte Interpreter Test Parsing', () => {
     describe('Parsing', () => {
@@ -78,6 +78,19 @@ describe('Matte Interpreter Test Parsing', () => {
             }
             `
             const program = new JavaCompiler().compile(src)
+        })
+
+        it('token misconception on/off', () => {
+            const src =  `
+                boolean isDigit(int n) {
+                    return n =< 0 && n <= 9;
+                }
+            `
+            const compiler = new JavaCompiler()
+            globalThis.tokenMisconceptions = false;
+            assertCompileError(src, StaticErrorType.SyntaxError, compiler)
+            globalThis.tokenMisconceptions = true;
+            assertCompileError(src, StaticErrorType.TokenMisconception, compiler)
         })
     })
 

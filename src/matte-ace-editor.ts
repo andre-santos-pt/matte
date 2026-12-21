@@ -606,9 +606,9 @@ export default class MatteAceEditor {
         return this.editor.getValue() + (this.include == null ? "" : "\n\n" + this.include);
     }
 
-    checkCompilation(): void {
+    checkCompilation(skipIfNoChanges: boolean = true): void {
         const code = this.getCodeToCompile()
-        if (code === this.lastCompilationSource)
+        if (skipIfNoChanges && code === this.lastCompilationSource)
             return;
 
         this.compilation = this.compiler.compile(code);
@@ -700,7 +700,8 @@ export default class MatteAceEditor {
                 const prev = range
                     ? this.trace.filter((prev, i) => i < index && prev.range?.start === range.start && prev.range?.end === range.end && prev.evaluation != null)
                     : [];
-                prevText = prev.map(p => {
+                const start = prev.length < 10 ? 0 : prev.length - 10
+                prevText = (start == 0 ? "" : "<span class=\"materialization\">...</span><br>") + prev.slice(start).map(p => {
                     const mat = p.materialization && t.materialization !== p.evaluation.toString() ? " (" + this.pretty(p.materialization) + ")" : "";
                     return "<span class=\"materialization\">" + this.prettyPrint(p.evaluation) + mat + "</span>";
                 }).join("\n")

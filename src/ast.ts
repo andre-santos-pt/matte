@@ -1044,12 +1044,12 @@ export abstract class RelationalExpression extends BinaryExpression {
     }
 
     validate(errors: StaticError[]) {
-        if (!RelationalExpression.validOperator(this.operator))
-            errors.push({
-                message: "Invalid relational operator",
-                type: StaticErrorType.SyntaxError,
-                range: this.range as Range
-            })
+        // if (!RelationalExpression.validOperator(this.operator))
+        //     errors.push({
+        //         message: "Invalid relational operator",
+        //         type: StaticErrorType.SyntaxError,
+        //         range: this.range as Range
+        //     })
 
         if (this.operator == "==" || this.operator == "!=") {
             if (this.left instanceof NullLiteral || this.right instanceof NullLiteral) {

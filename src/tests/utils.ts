@@ -4,7 +4,10 @@ import {
 } from "../Interpreter";
 import assert from "assert";
 import {lastTrace} from "../utils";
-import {CallExpression, Expression, Program, StaticError, StaticErrorType} from "../ast";
+import {
+    CallExpression,
+    Compiler, Expression, Program, StaticError, StaticErrorType
+} from "../ast";
 import {JavaCompiler} from "../antlr2ast";
 
 export function unwrapEvaluations(value: Record<string, unknown>): Record<string, unknown> {
@@ -116,8 +119,8 @@ export function assertNotCompile(code: string): StaticError[] {
     return compilation.errors
 }
 
-export function assertCompileError(code: string, errorType: StaticErrorType) {
-    const compilation = new JavaCompiler().compile(code)
+export function assertCompileError(code: string, errorType: StaticErrorType, compiler: Compiler = new JavaCompiler()) {
+    const compilation = compiler.compile(code)
    // assert(compilation.errors.some(e => e.type === errorType), "compilation error expected: " + errorType)
     assert.deepEqual(compilation.errors.map(e => e.type), [errorType])
 }

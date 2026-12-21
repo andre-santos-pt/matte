@@ -4,6 +4,17 @@ import Range from "./Range";
 import JavaGrammarParser from "./generated/JavaGrammarParser";
 import {mark} from "./antlr2ast";
 
+declare global {
+    // eslint-disable-next-line no-var
+    var tokenMisconceptions: boolean;
+}
+
+globalThis.tokenMisconceptions = true;
+
+export function isTokenFlagEnabled(): boolean {
+    return Boolean(globalThis.tokenMisconceptions);
+}
+
 export class MatteErrorListener extends ErrorListener<any> {
     input: string
 
@@ -12,7 +23,7 @@ export class MatteErrorListener extends ErrorListener<any> {
         this.input = input
     }
 
-    errors: StaticError[] = []
+    private errors: StaticError[] = []
 
     override syntaxError(
         recognizer: Recognizer<any>,
@@ -68,9 +79,8 @@ export class MatteErrorListener extends ErrorListener<any> {
                     missing: msg.substring("missing '".length, msg.indexOf("' at"))
                 }
             });
-        }
-        else if(msg.startsWith("extraneous input '")) {
-            if(msg.substring("extraneous input '".length).startsWith("<EOF>")) {
+        } else if (msg.startsWith("extraneous input '")) {
+            if (msg.substring("extraneous input '".length).startsWith("<EOF>")) {
                 this.errors.push({
                     type: StaticErrorType.ExtraneousInput,
                     message: "Unexpected end of file",
@@ -82,8 +92,7 @@ export class MatteErrorListener extends ErrorListener<any> {
                         token.text
                     )
                 });
-            }
-            else
+            } else
                 this.errors.push({
                     type: StaticErrorType.ExtraneousInput,
                     message: "Extraneous input",
@@ -95,8 +104,7 @@ export class MatteErrorListener extends ErrorListener<any> {
                         token.text
                     )
                 });
-        }
-        else if (token) {
+        } else if (token) {
             this.errors.push({
                 type: StaticErrorType.SyntaxError,
                 message: msg,
@@ -124,6 +132,12 @@ export class MatteErrorListener extends ErrorListener<any> {
         }
     }
 
+    getParseErrors(tokens: CommonTokenStream) {
+        if(isTokenFlagEnabled())
+            return [...this.errors,... this.checkTokenMisconceptions(tokens)]
+        else
+            return this.errors
+    }
 
     getOffsetFromLineCol(line: number, column: number): number {
         // ANTLR lines are 1-based. If it's less than 1, default to the start of the file.
@@ -149,7 +163,36 @@ export class MatteErrorListener extends ErrorListener<any> {
         // Add the column offset (ANTLR columns are already 0-based)
         return offset + column;
     }
+
+    private checkTokenMisconceptions(tokens: CommonTokenStream): StaticError[] {
+        tokens.fill();
+        const errors: StaticError[] = [];
+        for (let i = 0; i < tokens.size; i++) {
+            const token = tokens.get(i)
+            const pairedType = miscTypes[token.type];
+            if (pairedType !== undefined) {
+                const similar = JavaGrammarParser.literalNames[pairedType]?.substring(1, JavaGrammarParser.literalNames[pairedType].length - 1)
+                if (similar)
+                    errors.push({
+                        message: `Do you mean ${mark(similar)}?`,
+                        range: new Range(
+                            token.start,
+                            token.stop + 1,
+                            token.line,
+                            token.column,
+                            token.text
+                        ),
+                        type: StaticErrorType.TokenMisconception,
+                        detail: {
+                            similar
+                        }
+                    })
+            }
+        }
+        return errors
+    }
 }
+
 const miscTypes: Record<number, number> = Object.fromEntries(
     Object.entries(JavaGrammarParser)
         .filter(([name, type]) => name.endsWith("_MIS") && typeof type === "number")
@@ -161,34 +204,6 @@ const miscTypes: Record<number, number> = Object.fromEntries(
                 : [];
         })
 );
-
-export function checkTokenMisconceptions(tokens: CommonTokenStream): StaticError[] {
-    tokens.fill();
-    const errors: StaticError[] = [];
-    for (let i = 0; i < tokens.size; i++) {
-        const token = tokens.get(i)
-        const pairedType = miscTypes[token.type];
-        if (pairedType !== undefined) {
-            const similar = JavaGrammarParser.literalNames[pairedType]?.substring(1, JavaGrammarParser.literalNames[pairedType].length - 1)
-            if(similar)
-                errors.push({
-                    message: `Do you mean ${mark(similar)}?`,
-                    range: new Range(
-                        token.start,
-                        token.stop + 1,
-                        token.line,
-                        token.column,
-                        token.text
-                    ),
-                    type: StaticErrorType.TokenMisconception,
-                    detail: {
-                        similar
-                    }
-                })
-        }
-    }
-    return errors
-}
 
 export function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
     // 1. Force the lazy token stream to populate its internal array completely
