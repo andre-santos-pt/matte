@@ -405,14 +405,26 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         for (let i = this.varScope.length - 1; i >= 0; i--)
             varsInScope.push(...Array.from(this.varScope[i].variables.values()))
 
+        let hint: string | undefined  = exp ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + markType(exp.type) + ") ") + "before the name." : undefined;
+
+        if(varsInScope.length > 0) {
+            if(hint)
+                hint += "\n"
+            else
+                hint = ""
+            hint +=  "Valid variables to refer at this point are: " + varsInScope.map(v => mark(v.name)).join(", ")
+        }
+
+        if(hint === "")
+            hint = undefined
+
         this.errors.push({
             type: StaticErrorType.UndeclaredVariable,
             range: this.rangeTerminal(idCtx),
             message: `Variable ${mark(name)} not found`,
             detail: {
                 related: [...varsInScope.map(v => v.nameRange)],
-                hint: exp ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + markType(exp.type) + ") ") + "before the name" :
-                    varsInScope.length > 0 ? "Variables in scope are: " + varsInScope.map(v => mark(v.name)).join(", ") : undefined
+                hint: hint
             }
         })
         const range = this.rangeTerminal(idCtx)
@@ -1189,7 +1201,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                     false
                 )
             } else {
-                let proc = this.program.findProcedure(callCtx._id.text, namespace, false, args.map(arg => arg.type))
+                let proc = this.program.findProcedure(callCtx._id.text, namespace, false)
                 if (!proc) {
                     const similar = this.program.procedures.filter(p => p.namespace == namespace && similarIds(p.name, callCtx._id.text))
                     this.errors.push({
@@ -1197,7 +1209,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                         type: StaticErrorType.MethodNotFound,
                         range: this.rangeToken(callCtx._id),
                         detail: {
-                            hint: similar.length > 0 ? "Do you mean " + Array.from(new Set(similar.map(p => mark(p.name)))).join(", ") + "?" : undefined
+                            hint: similar.length > 0 ? "Do you mean " + Array.from(new Set(similar.map(p => mark(p.namespace + "." + p.name)))).join(", ") + "?" : undefined
                         }
                     })
                     return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
@@ -1297,11 +1309,15 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             proc = this.program.findProcedure(ctx._id.text, undefined, false)
 
         if (!proc) {
+            const similar = this.program.procedures.filter(p => p.name == ctx._id.text && p.namespace)
+            const uniqueNames = [...new Set(similar.map(p => p.namespace + "." + p.name))]
             this.errors.push({
                 message: `No method named ${mark(ctx._id.text)} found`,
                 type: StaticErrorType.MethodNotFound,
                 range: this.rangeToken(ctx._id),
-                detail: "AST-call"
+                detail: {
+                    hint: similar.length > 0 ? "Do you mean " + uniqueNames.join(", ") + "?" : undefined
+                }
             })
             return new CallExpression(
                 this.rangeContext(ctx),
@@ -1334,7 +1350,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
                 range: args.length == 0 ? this.rangeTokenTo(ctx[0].getToken(JavaGrammarParser.LPAREN, 0).symbol,
                     ctx[0].getToken(JavaGrammarParser.RPAREN, 0).symbol) : this.rangeContextTo(ctx[0], ctx[ctx.length - 1]),
                 detail: {
-                    related: [...proc.parameters.slice(parameterOffset).map(p => p.typeRange)]
+                    related: [...proc.parameters.slice(parameterOffset).map(p => p.typeRange).filter(p => p != undefined)]
                 }
             })
             return

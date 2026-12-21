@@ -150,9 +150,10 @@ export default class MatteAceEditor {
         this.editor.setOption('showLineNumbers', false);
         this.editor.session.setNewLineMode("unix");
         this.editor.setOptions({
-            highlightSelectedWord: false
+            highlightSelectedWord: false,
         });
         this.editor.setHighlightActiveLine(false);
+        this.editor.session.setOption("useWorker", false);
 
         this.settingsMenu = this.settings.createSettingsMenu();
 
@@ -799,11 +800,11 @@ export default class MatteAceEditor {
             "compilation-error",
             "text"
         );
-        this.editor.session.setAnnotations([{
+        this.editor.session.setAnnotations([...this.editor.session.getAnnotations(), {
             row: eTrans.range.line - 1, // 0-index
             column: 0,
-            text: eTrans.message,
-            type: "error" // Options: "error", "warning", or "info"
+            text: eTrans.message + (eTrans.detail?.hint ? "\n" + eTrans.detail?.hint : ""),
+            type: "error" // Options: "error", "warning", or "info",
         }]);
     }
 

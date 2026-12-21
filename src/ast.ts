@@ -379,7 +379,7 @@ export class Procedure extends ASTNode {
                         errors.push({
                             type: StaticErrorType.TypeMismatch,
                             range: statement.expression.range as Range,
-                            message: `Procedure cannot return any value (${mark("void")})`,
+                            message: `Procedure must not return a value (${mark("void")})`,
                             detail: {
                                 related: [procedure.returnTypeRange]
                             }
