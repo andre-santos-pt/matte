@@ -151,6 +151,7 @@ export class JavaCompiler implements Compiler {
         this.checkBracketMatching = checkBracketMatching;
         addStringExtensions(this)
         addMathExtensions(this)
+        addParsingUtils(this)
     }
 
     include(src: string): void {
@@ -1833,6 +1834,17 @@ function addMathExtensions(compiler: Compiler) {
     })))
     compiler.addExtensionProcedure(new ExtensionProcedure("abs", "Math", [PrimitiveType.DOUBLE], PrimitiveType.DOUBLE, args => ({
         evaluation: Math.abs(args[0].evaluation),
+        materialization: undefined
+    })))
+}
+
+function addParsingUtils(compiler: Compiler) {
+    compiler.addExtensionProcedure(new ExtensionProcedure("parseInt", "Integer", [PrimitiveType.STRING], PrimitiveType.INT, args => ({
+        evaluation: Number.parseInt(args[0].evaluation),
+        materialization: undefined
+    })))
+    compiler.addExtensionProcedure(new ExtensionProcedure("parseDouble", "Double", [PrimitiveType.STRING], PrimitiveType.DOUBLE, args => ({
+        evaluation: Number.parseFloat(args[0].evaluation),
         materialization: undefined
     })))
 }

@@ -6,8 +6,9 @@ import {
     PrimitiveType,
     Program
 } from "../ast";
-import {assertCompileCall, assertCompile} from "./utils";
+import {assertCompileCall, assertCompile, assertCompileRun} from "./utils";
 import {JavaCompiler} from "../antlr2ast";
+import {last} from "../utils";
 
 describe('Matte Interpreter Test Extensions', () => {
     describe('static', () => {
@@ -146,6 +147,16 @@ describe('Matte Interpreter Test Extensions', () => {
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
             assert.equal(res?.result.evaluation, 2);
+        })
+
+        it('parseInt/Double', () => {
+            const src = `
+                int a = Integer.parseInt("512");
+                double b = Double.parseDouble("3.14");
+            `
+            const res = assertCompileRun(src)
+            assert.equal(last(res?.trace?.children!).stack.variables.get("a")?.evaluation, 512)
+            assert.equal(last(res?.trace?.children!).stack.variables.get("b")?.evaluation, 3.14)
         })
     })
 })
