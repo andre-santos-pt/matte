@@ -137,8 +137,13 @@ export class MatteErrorListener extends ErrorListener<any> {
         if(isTokenFlagEnabled())
             errors = [...this.errors,... this.checkTokenMisconceptions(tokens)]
 
-        if(bracketMatching)
-            errors.push(...checkBracketMatching(tokens))
+        if(bracketMatching) {
+            const bracketErrors = checkBracketMatching(tokens)
+            if(bracketErrors.length > 0)
+                return bracketErrors
+            else
+                return errors
+        }
 
         return errors
     }

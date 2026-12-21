@@ -405,7 +405,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         for (let i = this.varScope.length - 1; i >= 0; i--)
             varsInScope.push(...Array.from(this.varScope[i].variables.values()))
 
-        let hint: string | undefined  = exp ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + markType(exp.type) + ") ") + "before the name." : undefined;
+        let hint: string | undefined  = exp && exp.type ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + markType(exp.type) + ") ") + "before the name." : undefined;
 
         if(varsInScope.length > 0) {
             if(hint)
@@ -1251,14 +1251,14 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             }
 
             if (!proc) {
-                const possible = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type)
+                const similar = this.program.procedures.filter(p => p.instance && p.parameters[0].type == target.type && similarIds(p.name, callCtx._id.text))
                 this.errors.push({
                     message: `No method named ${mark(callCtx._id.text)} found for type ${markType(target.type)}`,
                     type: StaticErrorType.MethodNotFound,
                     range: this.rangeToken(callCtx._id),
                     detail: {
                         related: target instanceof Variable ? [target.declaration.typeRange] : [],
-                        hint: "Available methods for this type are: " + possible.map(p => mark(p.name)).join(", ")
+                        hint: "Do you mean " + similar.map(p => mark(p.name)).join(", ") + "?"
                     }
                 })
                 return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
