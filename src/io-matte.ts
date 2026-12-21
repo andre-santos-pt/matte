@@ -1,7 +1,7 @@
 import MatteAceEditor from "./matte-ace-editor";
 import {ExtensionProcedure, PrimitiveType} from "./ast";
 
-export function sysout_matte(editor: MatteAceEditor) {
+export function io_matte(editor: MatteAceEditor) {
     function prettyPrint(obj: any): string {
         if (obj === null || obj === undefined) return "null";
         if (typeof obj === "number" || typeof obj === "boolean") return obj.toString();
@@ -18,21 +18,29 @@ export function sysout_matte(editor: MatteAceEditor) {
     let consoleText: string[] = [];
     const consoleDiv = document.createElement("div");
     consoleDiv.style.cssText = 'padding: 5px; min-height: 50px; font-size: 20px; font-family: monospace; color: white; background-color: black; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; overflow: auto;';
-    editor.compiler.addExtensionProcedure(new ExtensionProcedure("println", undefined, [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+    editor.compiler.addExtensionProcedure(new ExtensionProcedure("println", "IO", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText + "<br>");
         return {
             evaluation: undefined,
-            materialization: `println(${argsText})`
+            materialization: undefined
         };
     }));
 
-    editor.compiler.addExtensionProcedure(new ExtensionProcedure("print", undefined, [PrimitiveType.ANY], PrimitiveType.VOID, args => {
+    editor.compiler.addExtensionProcedure(new ExtensionProcedure("print", "IO", [PrimitiveType.ANY], PrimitiveType.VOID, args => {
         const argsText = prettyPrint(args[0].evaluation);
         consoleText.push(argsText);
         return {
             evaluation: undefined,
-            materialization: `print(${argsText})`
+            materialization: undefined
+        };
+    }));
+
+    editor.compiler.addExtensionProcedure(new ExtensionProcedure("readln", "IO", [], PrimitiveType.STRING, args => {
+        const s = prompt()
+        return {
+            evaluation: s,
+            materialization: undefined
         };
     }));
 

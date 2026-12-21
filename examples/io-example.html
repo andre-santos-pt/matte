@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/html">
+<head>
+    <title>Demo console</title>
+</head>
+<body>
+<script src="../dist/matte-web-ace.js" defer></script>
+
+<h1>Console</h1>
+Example usage of the <code>IO</code> extension, which provide the procedures <code>print</code> and <code>println</code> to write to the console, and <code>readln</code> to read text.
+
+<pre><code>
+&lt;matte-ace call="..." <b>io</b>&gt;
+    ...
+&lt;/matte-ace&gt;
+</code></pre>
+
+<matte-ace io>
+String s = IO.readln();
+IO.print("echo: " + s);
+IO.println("!");
+</matte-ace>
+
+</body>
+<script>
+
+</script>
+</html>
