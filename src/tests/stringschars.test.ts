@@ -86,6 +86,24 @@ describe('Matte Strings and Chars', () => {
             );
         });
 
+        it('string equals and getChars', () => {
+            script(`
+                String s = "hello";
+                boolean same = s.equals("hello");
+                boolean different = s.equals("world");
+                char[] chars = {'x', 'x', 'x', 'x', 'x'};
+                s.getChars(1, 4, chars, 1);
+                char[] allChars = s.toCharArray();
+            `,
+                new Map()
+                    .set("s", "hello")
+                    .set("same", true)
+                    .set("different", false)
+                    .set("chars", ["x".charCodeAt(0), "e".charCodeAt(0), "l".charCodeAt(0), "l".charCodeAt(0), "x".charCodeAt(0)])
+                    .set("allChars", Array.from("hello", character => character.charCodeAt(0)))
+            );
+        });
+
         it('string', () => {
             script(`
         String hello = "ola";

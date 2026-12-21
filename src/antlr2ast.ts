@@ -1777,6 +1777,24 @@ function addStringExtensions(compiler: Compiler) {
             materialization: `'${String.fromCharCode(args[0].evaluation.charCodeAt(args[1].evaluation))}'`
         }
     }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("equals", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.ANY], PrimitiveType.BOOLEAN, args => ({
+        evaluation: args[0].evaluation === args[1].evaluation,
+        materialization: undefined
+    }), true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("getChars", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.INT, PrimitiveType.INT, new ArrayType(PrimitiveType.CHAR), PrimitiveType.INT], PrimitiveType.VOID, args => {
+        const source = args[0].evaluation
+        const destination = args[3].evaluation
+        for (let i = args[1].evaluation; i < args[2].evaluation; i++)
+            destination[args[4].evaluation + i - args[1].evaluation] = source.charCodeAt(i)
+        return {
+            evaluation: undefined,
+            materialization: undefined
+        }
+    }, true))
+    compiler.addExtensionProcedure(new ExtensionProcedure("toCharArray", PrimitiveType.STRING, [PrimitiveType.STRING], new ArrayType(PrimitiveType.CHAR), args => ({
+        evaluation: Array.from(args[0].evaluation, (character: string) => character.charCodeAt(0)),
+        materialization: undefined
+    }), true))
     stringConcat = compiler.addExtensionProcedure(new ExtensionProcedure("concat", PrimitiveType.STRING, [PrimitiveType.STRING, PrimitiveType.STRING], PrimitiveType.STRING, args => {
         return {
             evaluation: args[0].evaluation + args[1].evaluation,
