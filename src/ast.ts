@@ -3,6 +3,7 @@ import {mark, markType} from "./antlr2ast";
 import {ExpressionEval, RuntimeErrorType} from "./Interpreter";
 import {ParserRuleContext} from "antlr4";
 import JavaGrammarParser from "./generated/JavaGrammarParser";
+import {similarIds} from "./utils";
 
 export class StaticError {
     range: Range;
@@ -226,7 +227,7 @@ export abstract class ASTNode {
         visitor.visit(this);
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
     }
 }
 
@@ -261,10 +262,10 @@ export class Program extends ASTNode {
 
     checkStaticErrors(): StaticError[] {
         const errors: StaticError[] = []
-
+        const program = this
         class VisitAll extends ASTVisitor {
             visitASTNode(node: ASTNode) {
-                node.validate(errors)
+                node.validate(errors, program)
             }
         }
 
@@ -325,7 +326,7 @@ export class Procedure extends ASTNode {
         return true
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         function alwaysReturns(statement: Statement): boolean {
             if (statement instanceof ReturnStatement)
                 return true;
@@ -458,7 +459,7 @@ export class Declaration extends Statement {
         return typeof this.type !== "string";
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if(this.initializer && this.initializer.type)
             checkTypeMismatch(errors, this.initializer.range as Range, this.type, this.initializer, this.typeRange)
     }
@@ -474,7 +475,7 @@ export class Assignment extends Statement {
         this.expression = expression;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         checkTypeMismatch(errors, this.expression.range as Range, this.variable.type, this.expression, this.variable.typeRange)
     }
 }
@@ -491,7 +492,7 @@ export class ArrayAssignment extends Statement {
         this.expression = expression;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!(this.target.type instanceof ArrayType))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
@@ -535,7 +536,7 @@ export class IfStatement extends Statement {
         this.elseBranch = elseBranch;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         checkTypeMismatch(errors, this.guard.range as Range, PrimitiveType.BOOLEAN, this.guard)
     }
 }
@@ -550,14 +551,14 @@ export class WhileStatement extends Statement {
         this.body = body;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         checkTypeMismatch(errors, this.guard.range as Range, PrimitiveType.BOOLEAN, this.guard)
     }
 }
 
 export class BreakStatement extends Statement {
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         let parent = this.parent
         while (parent != null && !(parent instanceof Procedure)) {
             if (parent instanceof WhileStatement)
@@ -582,7 +583,7 @@ export class AssertStatement extends Statement {
         this.detail = detail;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         checkTypeMismatch(errors, this.condition.range as Range, PrimitiveType.BOOLEAN, this.condition)
     }
 }
@@ -721,7 +722,7 @@ export class ConditionalExpression extends Expression {
         this.falseCase = falseCase
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!checkTypeMismatch(errors, this.condition.range as Range, PrimitiveType.BOOLEAN, this.condition) &&
             !isSameType(this.trueCase.type, this.falseCase.type))
             errors.push({
@@ -764,7 +765,7 @@ export class Negation extends UnaryExpression {
         );
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isNumberType(this.expression.type))
             errors.push({
                 message: "Unary operator - can only be applied to numeric expressions",
@@ -789,7 +790,7 @@ export class LogicalNot extends UnaryExpression {
         super(range, "!", expression, expression.type === PrimitiveType.BOOLEAN ? PrimitiveType.BOOLEAN : undefined);
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (this.expression.type !== PrimitiveType.BOOLEAN)
             errors.push({
                 message: "Unary operator ! can only be applied to boolean expressions",
@@ -819,7 +820,7 @@ export class CastExpression extends Expression {
         this.expression = expression;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isNumberType(this.expression.type))
             errors.push({
                 message: `${this.castType} cast can only be applied to numeric expressions`,
@@ -854,7 +855,7 @@ export class ArrayLiteralExpression extends Expression {
         return this.elements.length == 0
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         const types = [...new Set(this.elements.map(element => element.type))]
         const commonType = types.find(type => types.every(candidate => typeCompatibleWith(candidate, type)))
         if (this.elements.length != 0 && !commonType)
@@ -900,7 +901,7 @@ export class ArrayElementExpression extends Expression {
         this.index = index;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isArrayType(this.target.type))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
@@ -927,7 +928,7 @@ export class ArrayLengthExpression extends Expression {
         this.target = target;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isArrayType(this.target.type))
             errors.push({
                 message: "The variable must be an array reference (not " + markType(this.target.type) + ")",
@@ -971,7 +972,7 @@ export abstract class ArithmeticExpression extends BinaryExpression {
         super(range, operator, left, right, type)
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isNumberType(this.left.type))
             errors.push({
                 message: "Number expected in the " + mark(this.operator) + " operation",
@@ -1053,7 +1054,7 @@ export abstract class RelationalExpression extends BinaryExpression {
         super(range, operator, left, right, PrimitiveType.BOOLEAN)
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (this.operator == "==" || this.operator == "!=") {
             if (this.left instanceof NullLiteral || this.right instanceof NullLiteral) {
                 if (this.left instanceof NullLiteral && !isReferenceType(this.right.type))
@@ -1141,7 +1142,7 @@ export abstract class LogicalExpression extends BinaryExpression {
         super(range, operator, left, right, PrimitiveType.BOOLEAN)
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!isBooleanType(this.left.type))
             errors.push({
                 message: "Boolean expected (not " + markType(this.left.type) + ")",
@@ -1205,7 +1206,7 @@ export class CallExpression extends Expression {
         return this.args
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!this.procedure)
             errors.push({
                 message: `Method not found`,
@@ -1216,23 +1217,28 @@ export class CallExpression extends Expression {
 }
 
 export class NewObjectExpression extends Expression {
-    type: Type | string;
     args: Expression[];
+    typeRange: Range;
 
-    constructor(range: Range, type: Type | string, args: Expression[]) {
+    constructor(range: Range, type: Type | undefined, typeRange: Range, args: Expression[]) {
         // TODO arg types
         super(range, type);
-        this.type = type;
         this.args = args;
+        this.typeRange = typeRange;
     }
 
-    validate(errors: StaticError[]) {
-        if(typeof this.type === "string")
+    validate(errors: StaticError[], program: Program) {
+        if(!this.type) {
+            const similar = program.typeDeclarations.filter(t => similarIds(t.name, this.typeRange.text ?? ""))
             errors.push({
-                message: "Type not found (" + mark(this.type) + ")",
+                message: "Type not found (" + mark(this.typeRange.text ?? "") + ")",
                 type: StaticErrorType.TypeNotFound,
-                range: this.range as Range
+                range: this.typeRange,
+                detail: {
+                    hint: similar.length > 0 ? "Do you mean " + similar.map(t => mark(t.name)).join(", ") + "?" : undefined
+                }
             })
+        }
     }
 
     getChildren(): Expression[] {
@@ -1270,7 +1276,7 @@ export class FieldAccessExpression extends Expression {
         this.fieldNameRange = fieldNameRange;
     }
 
-    validate(errors: StaticError[]) {
+    validate(errors: StaticError[], program: Program) {
         if (!FieldAccessExpression.isFieldTarget(this.target)) {
             errors.push({
                 message: "Invalid expression for field access",

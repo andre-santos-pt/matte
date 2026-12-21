@@ -1272,6 +1272,8 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             if (constructor)
                 this.checkArgs(ctx.newCall()?.expList()?.exp_list() ?? [ctx.newCall()], args, constructor, 1);
             else if (args.length > 0) {
+
+                // TODO to AST
                 this.errors.push({
                     message: `Class ${markType(type)} has no constructor accepting arguments`,
                     type: StaticErrorType.NumberArgumentsMismatch,
@@ -1281,7 +1283,8 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         }
         return new NewObjectExpression(
             this.rangeContext(ctx),
-            type ?? ctx.newCall()._typeName.text,
+            type,
+            this.rangeToken(ctx.newCall()._typeName),
             args
         )
     }
@@ -1485,17 +1488,8 @@ function handleExpLiteral(program: Program, ctx: ExpLiteralContext): Expression 
         const args = ctx._args ? ctx._args.expLiteral_list().map(
             e => handleExpLiteral(program, e)
         ) : []
-        if (type)
-            // TODO n args check + type
-            return new NewObjectExpression(
-                rangeContext(ctx), type, args
-            )
-        else
-            return new NewObjectExpression(
-                rangeContext(ctx),
-                typeId,
-                args
-            )
+        // TODO n args check + type
+        return new NewObjectExpression(rangeContext(ctx), type, rangeToken(ctx.ID().symbol), args)
     } else {
         throw {
             message: "Invalid expression",
