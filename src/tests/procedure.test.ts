@@ -1,7 +1,7 @@
 import {
     cases,
     compilationError,
-    compileAssert,
+    assertCompile,
     assertCompileRun,
     runtimeError, assertCompileCallError, assertCompileError
 } from "./utils";

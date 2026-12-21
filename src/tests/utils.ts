@@ -31,7 +31,7 @@ export function compilationError(code: string, expected: StaticErrorType, call?:
 }
 
 export function runtimeError(code: string, expected: RuntimeErrorType, call?: string, interpreter = new Interpreter()) {
-    const program = compileAssert(code)
+    const program = assertCompile(code)
     const callExp = call ? new JavaCompiler().compileCall(program, call) as CallExpression : undefined;
     const result = interpreter.runProgram(program, callExp)
     assert.equal(result?.runtimeError?.type, expected);
@@ -40,7 +40,7 @@ export function runtimeError(code: string, expected: RuntimeErrorType, call?: st
 }
 
 export function script(code: string, cases: Map<string, any>): Program | undefined {
-    const program = compileAssert(code)
+    const program = assertCompile(code)
     const interpreter = new Interpreter();
     let result = interpreter.runProgram(program);
 
@@ -68,7 +68,7 @@ export function script(code: string, cases: Map<string, any>): Program | undefin
 }
 
 export function cases(code: string, ...tests: [string, any][]) {
-    const program = compileAssert(code)
+    const program = assertCompile(code)
     if(program.block)
         assert.fail("Program should not have a block, only functions")
     const interpreter = new Interpreter();
@@ -83,7 +83,7 @@ export function cases(code: string, ...tests: [string, any][]) {
     })
 }
 
-export function compileAssert(code: string, compiler: JavaCompiler = new JavaCompiler()): Program {
+export function assertCompile(code: string, compiler: JavaCompiler = new JavaCompiler()): Program {
     const compilation = compiler.compile(code)
     if(compilation.errors.length != 0) {
         console.table(compilation.errors[0])
@@ -99,14 +99,14 @@ export function assertCompileCall(program: Program, call: string): Expression {
 }
 
 export function assertCompileCallError(code: string, call: string, expectedError: StaticErrorType) {
-    const program = compileAssert(code)
+    const program = assertCompile(code)
     const callExp = new JavaCompiler().compileCall(program, call)
     assert.ok(callExp instanceof StaticError, call)
     assert.equal(callExp.type, expectedError)
 }
 
 export function assertCompileRun(code: string, call?: string, interpreter: Interpreter = new Interpreter()) {
-    const program = compileAssert(code)
+    const program = assertCompile(code)
     const callExp = call ? assertCompileCall(program, call) : undefined
     const res = interpreter.runProgram(program, callExp)
     assert.equal(res?.runtimeError, undefined)

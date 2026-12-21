@@ -3,7 +3,7 @@ import {Interpreter, RuntimeErrorType} from '../Interpreter';
 import {
     assertCompileError,
     compilationError,
-    compileAssert,
+    assertCompile,
     assertCompileRun,
     assertNotCompile,
     runtimeError,
@@ -49,7 +49,7 @@ describe('Matte Interpreter Test Script', () => {
         });
 
         it('translates compound assignments to regular assignments', () => {
-            const program = compileAssert('int value = 2; value *= 3;')
+            const program = assertCompile('int value = 2; value *= 3;')
             const assignment = program.block?.statements[1]
             expect(assignment).toBeInstanceOf(Assignment)
             expect((assignment as Assignment).expression).toBeInstanceOf(ArithmeticExpression)
@@ -118,11 +118,11 @@ describe('Matte Interpreter Test Script', () => {
         })
 
         it('break inside a loop is valid', () => {
-            compileAssert('while(true) { break; }')
+            assertCompile('while(true) { break; }')
         })
 
         it('break inside a loop is valid', () => {
-            compileAssert('while(true) { if(true) break; }')
+            assertCompile('while(true) { if(true) break; }')
         })
 
 
@@ -401,7 +401,7 @@ describe('Matte Interpreter Test Script', () => {
         });
 
         it('interpreter run', () => {
-            const program = compileAssert( `
+            const program = assertCompile( `
                 void main() {
                     int x = 10;
                     x += 10;

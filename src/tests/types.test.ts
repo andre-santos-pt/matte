@@ -1,4 +1,4 @@
-import {cases, compilationError, compileAssert} from "./utils";
+import {cases, compilationError, assertCompile} from "./utils";
 import {ArrayType, Declaration, PrimitiveType, Program, StaticErrorType} from "../ast";
 import assert from "assert";
 
@@ -6,7 +6,7 @@ describe('Matte Interpreter Types', () => {
     describe('Script', () => {
 
         it('test', () => {
-            const p = compileAssert(`
+            const p = assertCompile(`
                 int i = 10;
             `)
         });
@@ -33,7 +33,7 @@ describe('Matte Interpreter Types', () => {
         });
 
         it('infers var declaration types from initializers', () => {
-            const program = compileAssert(`
+            const program = assertCompile(`
                 var count = 10;
                 var enabled = true;
                 var values = {1, 2, 3};
@@ -153,7 +153,7 @@ describe('Matte Interpreter Types', () => {
         })
 
         it('void return', () => {
-            const p = compileAssert(`
+            const p = assertCompile(`
                 void f() {
                    
                 }`)
@@ -162,7 +162,7 @@ describe('Matte Interpreter Types', () => {
         })
 
         it('array return', () => {
-            const p = compileAssert(`
+            const p = assertCompile(`
                 int[] f() {
                    return null;
                 }`)
@@ -179,7 +179,7 @@ describe('Matte Interpreter Types', () => {
         })
 
         it('non-void function returns on every branch', () => {
-            const p = compileAssert(`
+            const p = assertCompile(`
                 int f(boolean condition) {
                     if (condition) return 1;
                     else return 2;

@@ -27,12 +27,12 @@ import {
     WhileStatement, Assignment, Addition, Xor, LessThan, Conjunction
 } from "../ast";
 import Range from "../Range";
-import {compileAssert} from "./utils";
+import {assertCompile} from "./utils";
 import {JavaCompiler} from "../antlr2ast";
 
 describe("ASTVisitor", () => {
     it("sets parent links while translating source into an AST", () => {
-        const program = compileAssert("int sum(int value) { return value + 1; }");
+        const program = assertCompile("int sum(int value) { return value + 1; }");
         const procedure = program.findProcedure("sum") as Procedure
         const parameter = procedure.parameters[0];
         const body = procedure.body!;
@@ -50,7 +50,7 @@ describe("ASTVisitor", () => {
     });
 
     it("sets parent links for calls translated separately from the program", () => {
-        const program = compileAssert("int sum(int value) { return value; }");
+        const program = assertCompile("int sum(int value) { return value; }");
         const call = new JavaCompiler().compileCall(program, "sum(1)") as CallExpression;
 
         expect(program.procedures[0].parent).toBe(program);
@@ -61,7 +61,7 @@ describe("ASTVisitor", () => {
     });
 
     it("parses relational expressions before && and && before ||", () => {
-        const program = compileAssert(`
+        const program = assertCompile(`
             boolean sameSign(int a, int b) {
                 return a < 0 && b < 0 || a > 0 && b > 0;
             }
@@ -81,7 +81,7 @@ describe("ASTVisitor", () => {
     });
 
     it("visits while and if statements in a function parsed from source", () => {
-        const program = compileAssert(`
+        const program = assertCompile(`
             int count(int n) {
                 int i = 0;
                 while (i < n) {

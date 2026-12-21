@@ -2,12 +2,12 @@ import assert from "assert";
 import {Interpreter, RuntimeErrorType} from "../Interpreter";
 import {JavaCompiler} from "../antlr2ast";
 import {StaticErrorType} from "../ast";
-import {compileAssert} from "./utils";
+import {assertCompile} from "./utils";
 
 describe("assert statements", () => {
     it("parses, executes, and renders Java-style assertions", () => {
         const compiler = new JavaCompiler();
-        const program = compileAssert("int value = 2; assert value > 0; assert value == 2 : \"value must be 2\";");
+        const program = assertCompile("int value = 2; assert value > 0; assert value == 2 : \"value must be 2\";");
         const code = compiler.toSourceCode(program);
 
         assert.equal(code, 'int value = 2;\nassert value > 0;\nassert value == 2 : "value must be 2";');
@@ -16,7 +16,7 @@ describe("assert statements", () => {
     });
 
     it("reports failed assertions with their optional detail", () => {
-        const program = compileAssert('assert false : "expected condition";');
+        const program = assertCompile('assert false : "expected condition";');
         const result = new Interpreter().runProgram(program);
 
         assert.equal(result?.runtimeError?.type, RuntimeErrorType.AssertionFailed);
@@ -26,7 +26,7 @@ describe("assert statements", () => {
     it("fails even when tracing is disabled", () => {
         const interpreter = new Interpreter();
         interpreter.traceOn = false;
-        const program = compileAssert("assert false;");
+        const program = assertCompile("assert false;");
 
         assert.equal(interpreter.runProgram(program)?.runtimeError?.type, RuntimeErrorType.AssertionFailed);
     });

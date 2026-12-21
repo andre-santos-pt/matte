@@ -3,7 +3,7 @@ import {
     assertCompileRun,
     cases,
     compilationError,
-    compileAssert, script
+    assertCompile, script
 } from "./utils";
 import assert from "assert";
 import {ExtensionProcedure, PrimitiveType, StaticErrorType} from "../ast";
@@ -105,7 +105,7 @@ describe('Matte Strings and Chars', () => {
 
 
         it('string default extensions', () => {
-            const program = compileAssert(`
+            const program = assertCompile(`
                 char lastChar() {
                     String str = "hello";
                     str = str.concat(" world");
@@ -128,7 +128,7 @@ describe('Matte Strings and Chars', () => {
                     materialization: `'${args[0].evaluation === ""}'`
                 }
             }, true))
-            const program = compileAssert(`
+            const program = assertCompile(`
                 int test() {
                     String str = "";
                     if(str.isEmpty()) {

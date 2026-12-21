@@ -26,6 +26,7 @@ export enum StaticErrorType {
     TokenMisconception = "TOKEN_MISCONCEPTION",
     MissingToken = "MISSING_TOKEN",
     ExtraneousInput = "EXTRANEOUS_INPUT",
+    BracketMismatch = "BRACKET_MISMATCH",
     SyntaxError = "SYNTAX",
     UndeclaredVariable = "VAR_NOT_FOUND",
     DuplicateVariable = "DUP_VAR",

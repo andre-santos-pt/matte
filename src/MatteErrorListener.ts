@@ -245,7 +245,7 @@ export function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
                         token.column,
                         token.text
                     ),
-                    type: StaticErrorType.SyntaxError
+                    type: StaticErrorType.BracketMismatch
                 });
             }
             // Error: Mis-matched bracket types (e.g. { right next to a ) )
@@ -259,7 +259,7 @@ export function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
                         token.column,
                         token.text
                     ),
-                    type: StaticErrorType.SyntaxError,
+                    type: StaticErrorType.BracketMismatch,
                     detail: {
                         related: [new Range(
                             lastOpenToken.start,
@@ -286,7 +286,7 @@ export function checkBracketMatching(tokens: CommonTokenStream): StaticError[] {
                 openToken.column,
                 openToken.text
             ),
-            type: StaticErrorType.MissingToken,
+            type: StaticErrorType.BracketMismatch,
             detail: {
                 missing: "}"
             }

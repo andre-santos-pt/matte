@@ -2,7 +2,7 @@ import {StaticErrorType} from "../ast";
 
 import assert from "assert";
 import {JavaCompiler} from "../antlr2ast";
-import {assertCompileError, compileAssert} from "./utils";
+import {assertCompileError, assertCompile} from "./utils";
 
 describe('Matte Interpreter Test Parsing', () => {
     describe('Parsing', () => {
@@ -27,7 +27,7 @@ describe('Matte Interpreter Test Parsing', () => {
         })
 
         it('malformed call', () => {
-            const compilation = compileAssert( `
+            const compilation = assertCompile( `
             int f(int n) {
                 return n + 1;
             }
@@ -37,7 +37,7 @@ describe('Matte Interpreter Test Parsing', () => {
         })
 
         it('call not found', () => {
-            const compilation = compileAssert( `
+            const compilation = assertCompile( `
             int f(int n) {
                 return n + 1;
             }
@@ -47,7 +47,7 @@ describe('Matte Interpreter Test Parsing', () => {
         })
 
         it('malformed call trailing', () => {
-            const compilation = compileAssert( `
+            const compilation = assertCompile( `
             int f(int n) {
                 return n + 1;
             }
@@ -57,7 +57,7 @@ describe('Matte Interpreter Test Parsing', () => {
         })
 
         it('wrong args call', () => {
-            const compilation = compileAssert( `
+            const compilation = assertCompile( `
             int f(int n) {
                 return n + 1;
             }
@@ -87,10 +87,28 @@ describe('Matte Interpreter Test Parsing', () => {
                 }
             `
             const compiler = new JavaCompiler()
-            globalThis.tokenMisconceptions = false;
+            compiler.checkTokenMisconceptions = false;
             assertCompileError(src, StaticErrorType.SyntaxError, compiler)
-            globalThis.tokenMisconceptions = true;
+            compiler.checkTokenMisconceptions = true;
             assertCompileError(src, StaticErrorType.TokenMisconception, compiler)
+        })
+
+        it('check brackets on/off', () => {
+            const src =  `
+                int abs(int n) {
+                    if(n < 0) {
+                        return -n;
+    
+                    else {
+                        return n;
+                    }
+                }
+            `
+            const compiler = new JavaCompiler()
+            compiler.checkBracketMatching = false
+            assertCompileError(src, StaticErrorType.ExtraneousInput, compiler)
+            compiler.checkBracketMatching = true
+            assertCompileError(src, StaticErrorType.BracketMismatch, compiler)
         })
     })
 

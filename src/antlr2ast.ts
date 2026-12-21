@@ -171,7 +171,7 @@ export class JavaCompiler implements Compiler {
             Array.from(this.baseProgram.typeDeclarations)
         )
         try {
-            return buildAST(source, base, this.checkBracketMatching)
+            return buildAST(source, base, this.checkTokenMisconceptions, this.checkBracketMatching)
         } catch (e: any) {
             console.error(e.stack)
             throw e

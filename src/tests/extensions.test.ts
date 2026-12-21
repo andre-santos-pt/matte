@@ -6,7 +6,7 @@ import {
     PrimitiveType,
     Program
 } from "../ast";
-import {assertCompileCall, compileAssert} from "./utils";
+import {assertCompileCall, assertCompile} from "./utils";
 import {JavaCompiler} from "../antlr2ast";
 
 describe('Matte Interpreter Test Extensions', () => {
@@ -22,7 +22,7 @@ describe('Matte Interpreter Test Extensions', () => {
                     }
                 })
             )
-            const program = compileAssert(`
+            const program = assertCompile(`
                 println("hello");
                 println(1);
             `, compiler)
@@ -58,7 +58,7 @@ describe('Matte Interpreter Test Extensions', () => {
                     }
                 }))
             )
-            const program = compileAssert(`
+            const program = assertCompile(`
                 int listLen() {
                     List list = new List();
                     list.add(3);
@@ -92,7 +92,7 @@ describe('Matte Interpreter Test Extensions', () => {
                     return min + max + root + absolute + floored + powered;
                 }
             `
-            const program = compileAssert(source)
+            const program = assertCompile(source)
             const interpreter = new Interpreter()
             const integerResult = interpreter.runProgram(program, assertCompileCall(program, "integerMath()"))
             const doubleResult = interpreter.runProgram(program, assertCompileCall(program, "doubleMath()"))
@@ -142,7 +142,7 @@ describe('Matte Interpreter Test Extensions', () => {
                     return len;
                 }
             `
-            const program = compileAssert(src, compiler)
+            const program = assertCompile(src, compiler)
             const interpreter = new Interpreter();
             let res = interpreter.runProgram(program, assertCompileCall(program,"listLen()"));
             assert.equal(res?.result.evaluation, 2);
