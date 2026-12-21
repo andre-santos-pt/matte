@@ -132,7 +132,7 @@ import {
     TerminalNode,
     Token
 } from "antlr4";
-import {last} from "./utils";
+import {last, levenshteinSimilarity, similarIds} from "./utils";
 import JavaGrammarLexer from "./generated/JavaGrammarLexer";
 import {
     MatteErrorListener
@@ -396,25 +396,6 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
     }
 
     varLookup(name: string, idCtx: TerminalNode, exp?: Expression): Declaration {
-        // let varsInScope: Declaration[] = []
-        // for (let i = this.varScope.length - 1; i >= 0; i--) {
-        //     varsInScope.push(...Array.from(this.varScope[i].variables.values()))
-        //     const scope = this.varScope[i].variables;
-        //     if (scope.has(name))
-        //         return scope.get(name)!
-        //
-        //     if (this.typeContext) {
-        //         if (name == "this")
-        //             return new Declaration(this.rangeTerminal(idCtx), "this", undefined, true, this.typeContext, undefined)
-        //
-        //         const find = this.typeContext.fields.find(f => f.name == name)
-        //         if (find)
-        //             return find
-        //     }
-        //
-        //     if (!this.varScope[i].block)
-        //         break
-        // }
         let varLookUp = this.varLookupNoError(name, idCtx)
         if (varLookUp)
             return varLookUp
@@ -429,7 +410,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             message: `Variable ${mark(name)} not found`,
             detail: {
                 related: [...varsInScope.map(v => v.nameRange)],
-                hint: exp ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + exp.type + ") ") + "before the name" :
+                hint: exp ? "If the intention is to have a new variable, write its type " + (exp.type == PrimitiveType.NULL ? "" : "(" + markType(exp.type) + ") ") + "before the name" :
                     varsInScope.length > 0 ? "Variables in scope are: " + varsInScope.map(v => mark(v.name)).join(", ") : undefined
             }
         })
@@ -442,10 +423,14 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         const name = ctx._id.text
         let type: Type | undefined = this.program.findSingleType(name)
         if (!type) {
+            const similar = this.program.typeDeclarations.filter(t => similarIds(t.name, name))
             this.errors.push({
                 type: StaticErrorType.TypeNotFound,
                 range: this.rangeContext(ctx),
-                message: `Type not found: ${mark(name)}`
+                message: `Type not found: ${mark(name)}`,
+                detail: {
+                    hint: similar.length > 0 ? "Do you mean " + similar.map(t => mark(t.name)).join(", ") + "?" : undefined
+                }
             })
         }
         for (let d = 0; d < ctx.arrayDim_list().length; d++)
@@ -809,7 +794,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             this.errors.push({
                 type: StaticErrorType.DuplicateVariable,
                 range: this.rangeToken(ctx._id),
-                message: `Another variable named ${mark(ctx._id.text)} was declared previously`,
+                message: `Another variable named ${mark(ctx._id.text)} is declared previously`,
                 detail: {
                     related: [last(this.varScope).variables.get(ctx._id.text)?.nameRange]
                 }
@@ -1205,10 +1190,14 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
             } else {
                 let proc = this.program.findProcedure(callCtx._id.text, namespace, false, args.map(arg => arg.type))
                 if (!proc) {
+                    const similar = this.program.procedures.filter(p => p.namespace == namespace && similarIds(p.name, callCtx._id.text))
                     this.errors.push({
                         message: `No static method named ${mark(callCtx._id.text)} found in type ${mark(namespace)}`,
                         type: StaticErrorType.MethodNotFound,
                         range: this.rangeToken(callCtx._id),
+                        detail: {
+                            hint: similar.length > 0 ? "Do you mean " + Array.from(new Set(similar.map(p => mark(p.name)))).join(", ") + "?" : undefined
+                        }
                     })
                     return new CallExpression(this.rangeContext(ctx), undefined, this.rangeToken(callCtx._id), args, true)
                 }
@@ -1292,7 +1281,7 @@ class TreeVisitor extends JavaGrammarVisitor<any> {
         }
         return new NewObjectExpression(
             this.rangeContext(ctx),
-            type,
+            type ?? ctx.newCall()._typeName.text,
             args
         )
     }

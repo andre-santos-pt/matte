@@ -378,7 +378,7 @@ export class Procedure extends ASTNode {
                         errors.push({
                             type: StaticErrorType.TypeMismatch,
                             range: statement.expression.range as Range,
-                            message: `Procedure cannot return any value`,
+                            message: `Procedure cannot return any value (${mark("void")})`,
                             detail: {
                                 related: [procedure.returnTypeRange]
                             }
@@ -1054,13 +1054,6 @@ export abstract class RelationalExpression extends BinaryExpression {
     }
 
     validate(errors: StaticError[]) {
-        // if (!RelationalExpression.validOperator(this.operator))
-        //     errors.push({
-        //         message: "Invalid relational operator",
-        //         type: StaticErrorType.SyntaxError,
-        //         range: this.range as Range
-        //     })
-
         if (this.operator == "==" || this.operator == "!=") {
             if (this.left instanceof NullLiteral || this.right instanceof NullLiteral) {
                 if (this.left instanceof NullLiteral && !isReferenceType(this.right.type))
@@ -1223,10 +1216,10 @@ export class CallExpression extends Expression {
 }
 
 export class NewObjectExpression extends Expression {
-    type: Type | undefined;
+    type: Type | string;
     args: Expression[];
 
-    constructor(range: Range, type: Type | undefined, args: Expression[]) {
+    constructor(range: Range, type: Type | string, args: Expression[]) {
         // TODO arg types
         super(range, type);
         this.type = type;
@@ -1234,10 +1227,10 @@ export class NewObjectExpression extends Expression {
     }
 
     validate(errors: StaticError[]) {
-        if (!(this.type instanceof TypeDeclaration))
+        if(typeof this.type === "string")
             errors.push({
-                message: "Not an object type",
-                type: StaticErrorType.IncompatibleType,
+                message: "Type not found (" + mark(this.type) + ")",
+                type: StaticErrorType.TypeNotFound,
                 range: this.range as Range
             })
     }
