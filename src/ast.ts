@@ -339,12 +339,21 @@ export class Procedure extends ASTNode {
         }
 
         if (this.returnType !== PrimitiveType.VOID && this.body && !alwaysReturns(this.body)) {
+            const visitor = new class extends ASTVisitor {
+                returns: ReturnStatement[] = []
+
+                override visitReturnStatement(r: ReturnStatement) {
+                    this.returns.push(r);
+                }
+            }
+            this.body.accept(visitor)
             errors.push({
                 type: StaticErrorType.MissingReturn,
-                range: this.nameRange as Range,
-                message: `Missing return statement with value of type ${markType(this.returnType)}`,
+                range: this.body.endRange as Range,
+                message: `This point can be reached without a returning a value`,
                 detail: {
-                    related: [this.returnTypeRange]
+                    related: [...visitor.returns.map(r => r.range)],
+                    hint: visitor.returns.length > 0 ? "The existing return statements do not cover all possible execution paths" : undefined
                 }
             })
         }
