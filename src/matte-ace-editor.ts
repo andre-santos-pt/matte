@@ -289,6 +289,17 @@ export default class MatteAceEditor {
         this.editor.selection.on("changeCursor", () => {
             this.updatePopupsAtCursor()
         });
+        this.editor.container.addEventListener("keydown", event => {
+            if (event.key !== "Alt")
+                return;
+            const index = this.editor.session.doc.positionToIndex(this.editor.getCursorPosition());
+            const error = this.compilation?.errors?.find(err =>
+                err?.range && index >= err.range.start && index <= err.range.end);
+            if (error && error === this.compilationHoverError && this.compilationHoverPopup)
+                this.hideCompilationHoverPopup();
+            else
+                this.updateCompilationPopupAtIndex(index);
+        });
         this.editor.container.addEventListener("mousemove", event => {
             if (event.target instanceof Element && event.target.closest(".popup"))
                 return;
