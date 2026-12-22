@@ -67,6 +67,9 @@ export default class MatteAceEditor {
     popups: AceTooltip[] = [];
     popupPositions = new WeakMap<AceTooltip, PopupPosition>();
     secondaryMarkers: number[] = [];
+    private compilationHoverPopup?: AceTooltip;
+    private compilationHoverError?: StaticError;
+    private lastMouseIndex?: number;
     repositionPopups: () => void;
     private extensionSideLayout?: HTMLDivElement;
     private extensionEditorPane?: HTMLDivElement;
@@ -237,33 +240,65 @@ export default class MatteAceEditor {
     }
 
     updatePopupsAtCursor(): void {
-        this.popups.forEach(p => p.hide(undefined))
-        this.clearSecondaryMarkers()
+        this.popups.forEach(p => {
+            if (p !== this.compilationHoverPopup)
+                p.hide(undefined);
+        });
+        if (!this.compilationHoverPopup)
+            this.clearSecondaryMarkers();
         const index = this.editor.session.doc.positionToIndex(this.editor.getCursorPosition());
-        let compilationError = this.compilation?.errors?.find(err =>
-            err?.range && index >= err.range.start && index <= err.range.end)
+        const runtimeError = this.result?.runtimeError;
+        if (runtimeError?.range && index >= runtimeError.range.start && index <= runtimeError.range.end)
+            this.popup(runtimeError.range.start, runtimeError.message);
+    }
 
-        if (compilationError) {
-            compilationError = this.errorMessageHandler.transform(compilationError)
-            let message = compilationError.message;
-            if (compilationError.detail) {
-                if (this.settings.compilationhints && compilationError.detail.related) {
-                    compilationError.detail.related.forEach((range: MatteRange) => this.markSecondaryHighlights(range))
-                }
-                if (this.settings.compilationhints && compilationError.detail.hint)
-                    message += "<hr><small>" + compilationError.detail.hint + "</small>"
+    private updateCompilationPopupAtIndex(index: number): void {
+        const error = this.compilation?.errors?.find(err =>
+            err?.range && index >= err.range.start && index <= err.range.end);
+        if (error === this.compilationHoverError && this.compilationHoverPopup)
+            return;
+
+        this.hideCompilationHoverPopup();
+        if (!error)
+            return;
+
+        const displayError = this.errorMessageHandler.transform(error);
+        let message = displayError.message;
+        if (displayError.detail) {
+            if (this.settings.compilationhints && displayError.detail.related) {
+                displayError.detail.related.forEach((range: MatteRange) => this.markSecondaryHighlights(range));
             }
-            this.popup(compilationError.range.start, message);
-        } else {
-            const err = compilationError ?? this.result?.runtimeError;
-            if (err?.range && index >= err.range.start && index <= err.range.end)
-                this.popup(err.range.start, err.message);
+            if (this.settings.compilationhints && displayError.detail.hint)
+                message += "<hr><small>" + displayError.detail.hint + "</small>";
         }
+        this.compilationHoverError = error;
+        this.compilationHoverPopup = this.popup(displayError.range.start, message);
+    }
+
+    private hideCompilationHoverPopup(): void {
+        if (this.compilationHoverPopup) {
+            this.compilationHoverPopup.destroy();
+            this.popups = this.popups.filter(popup => popup !== this.compilationHoverPopup);
+            this.compilationHoverPopup = undefined;
+        }
+        this.compilationHoverError = undefined;
+        this.clearSecondaryMarkers();
     }
 
     init(): void {
         this.editor.selection.on("changeCursor", () => {
             this.updatePopupsAtCursor()
+        });
+        this.editor.container.addEventListener("mousemove", event => {
+            if (event.target instanceof Element && event.target.closest(".popup"))
+                return;
+            const position = this.editor.renderer.screenToTextCoordinates(event.clientX, event.clientY);
+            this.lastMouseIndex = this.editor.session.doc.positionToIndex(position);
+            this.updateCompilationPopupAtIndex(this.lastMouseIndex);
+        });
+        this.editor.container.addEventListener("mouseleave", () => {
+            this.lastMouseIndex = undefined;
+            this.hideCompilationHoverPopup();
         });
 
         if (!Array.from(document.head.querySelectorAll('style')).some(style => style.id === 'matte-ace-editor-style')) {
@@ -626,6 +661,8 @@ export default class MatteAceEditor {
         })
 
         this.updatePopupsAtCursor();
+        if (this.lastMouseIndex !== undefined)
+            this.updateCompilationPopupAtIndex(this.lastMouseIndex);
 
         if (this.compilation.errors.length == 0) {
             if (this.runBtn)
@@ -867,6 +904,9 @@ export default class MatteAceEditor {
     clearPopups(): void {
         this.popups.forEach(p => p.destroy());
         this.popups = [];
+        this.compilationHoverPopup = undefined;
+        this.compilationHoverError = undefined;
+        this.clearSecondaryMarkers();
     }
 
     clearErrorMarkers(): void {
