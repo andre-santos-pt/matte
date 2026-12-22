@@ -25,11 +25,6 @@
         .slide-controls input {
             flex: 1;
         }
-
-        #studentid:invalid {
-            border: 2px solid #d93025;
-            outline: 2px solid rgba(217, 48, 37, 0.2);
-        }
     </style>
 </head>
 <body>
@@ -56,22 +51,15 @@
         </ul>
 
         Este primeiro cenário foi de aquecimento. Antes de começar as tarefas,
-        indica por favor o teu número de estudante, e se realizaste a tarefa de
-        aquecimento com sucesso ou se não conseguiste. Esta pergunta também será feita a cada tarefa que se segue.
+        indica se realizaste a tarefa de aquecimento com sucesso ou se não
+        conseguiste. Em cada tarefa que se segue, o objetivo é sempre corrigir o erro de compilação, e responder a esta questão.
         <br><br>
-        <b>Número de estudante:</b>
-        <input id="studentid" type="number" min="90000" max="200000" step="1"
-               value="100000" required/><br><br>
-        <label>
-            <input id="condition" type="checkbox">
-            <b>Grupo A</b>
-        </label>
     </div>
 
     <div class="slide" role="group">
         <matte-ace norun study>
             boolean isDigit(int n) {
-                return n =< 0 && n => 9;
+                return n =< 0 && n >= 9;
             }
         </matte-ace>
     </div>
@@ -84,15 +72,17 @@
         </matte-ace>
     </div>
 
+
+
+
+
     <div class="slide" role="group">
         <matte-ace norun study>
             int abs(int n) {
-                if(n < 0) {
+                if(n < 0)
                     return -n;
-
-                else {
-                    return n;
                 }
+                return n;
             }
         </matte-ace>
     </div>
@@ -109,24 +99,59 @@
         </matte-ace>
     </div>
 
+
+
+
+
+
+
     <div class="slide" role="group">
         <matte-ace norun study>
-            boolean contains(int[] array, int n) {
-                for (int i = 0; i < array.length; i++)
-                    if(array[i] == n)
-                        return true;
+            int inAscendingOrder(int a, int b, int c) {
+                return a <= b && b <= c;
             }
         </matte-ace>
     </div>
 
     <div class="slide" role="group">
         <matte-ace norun study>
-            int average(int[] array) {
-                double sum = 0;
-                for (int i = 0; i < array.length; i++) {
+            void invert(int[] array) {
+                for (int i = 0; i < array.length / 2; i++)
+                    array[i] = array[array.length - 1 - i];
+                return array;
+            }
+        </matte-ace>
+    </div>
+
+
+
+
+
+
+
+    <div class="slide" role="group">
+        <matte-ace norun study>
+            double sum(double[] array) {
+                sum = 0;
+                int i = 0;
+                while (i < array.length) {
                     sum = sum + array[i];
+                    i++;
                 }
-                return sum / array.length;
+                return sum;
+            }
+        </matte-ace>
+    </div>
+
+    <div class="slide" role="group">
+        <matte-ace norun study>
+            int count(double[] array, double n) {
+                c = 0;
+                for(int i = 0; i < array.length; i++) {
+                    if(array[i] == n)
+                        c++;
+                }
+                return c;
             }
         </matte-ace>
     </div>
@@ -136,17 +161,22 @@
 
     <div class="slide" role="group">
         <matte-ace norun study>
-            int average(double[] array) {
-            double sum = 0;
-            i = 0;
-            while (i < array.length) {
-            sum = sum + array[i];
-            i++;
-            }
-            return sum;
+            int clamp(int n, int min, int max) {
+                return Math.Max(Math.min(max, n), 0);
             }
         </matte-ace>
     </div>
+
+    <div class="slide" role="group">
+        <matte-ace norun study>
+            String isVeryLong(String a, String b) {
+                return a.lenght() > 1000;
+            }
+        </matte-ace>
+    </div>
+
+
+
 </main>
 
 <fieldset>
@@ -168,8 +198,11 @@
 
 <script>
     const ENDPOINT = "https://script.google.com/macros/s/AKfycbzysHZpV7q73g7Bhb6tiEz-Q4m6s8-PAyDof9t56fPlHiwUV6ePefy5G3qCQko-aH5J/exec";
-    const conditionInput = document.getElementById("condition");
-    let condition = conditionInput.checked;
+    const params = new URLSearchParams(window.location.search);
+    const page = params.get("page");
+    const condition = page?.toLowerCase() === "a";
+    const studentId = Number(params.get("sid"));
+    const studentIdValid = Number.isInteger(studentId) && studentId >= 90000 && studentId <= 200000;
     const slides = Array.from(document.querySelectorAll(".slide"));
     let editors = [];
     const total = slides.length - 1;
@@ -177,6 +210,31 @@
     let startTime = new Date().getTime();
     let tasksRecord = [];
     let studyFinished = false;
+    let errorPopupTimeMs = 0;
+    let errorPopupStartedAt = null;
+
+    function isErrorPopupDisplayed() {
+        return Array.from(document.querySelectorAll(".popup")).some(popup => {
+            if (popup.classList.contains("materialization-popup"))
+                return false;
+            const style = window.getComputedStyle(popup);
+            return popup.isConnected && popup.getClientRects().length > 0 &&
+                style.display !== "none" && style.visibility !== "hidden";
+        });
+    }
+
+    function syncErrorPopupTime() {
+        const displayed = isErrorPopupDisplayed();
+        const now = performance.now();
+        if (displayed && errorPopupStartedAt === null)
+            errorPopupStartedAt = now;
+        else if (!displayed && errorPopupStartedAt !== null) {
+            errorPopupTimeMs += now - errorPopupStartedAt;
+            errorPopupStartedAt = null;
+        }
+    }
+
+    const errorPopupObserver = new MutationObserver(syncErrorPopupTime);
 
     function study_matte(editor) {
         editors.push(editor);
@@ -187,7 +245,7 @@
         editors.forEach((editor, i) => {
             if (i % 2 === 0 && condition ||
                 i % 2 !== 0 && !condition) {
-                console.log("disable " + i)
+//                console.log("disable " + i)
                 editor.disable("compilationhints");
                 editor.disable("secondarymarks");
                 editor.compiler.checkTokenMisconceptions = false
@@ -204,6 +262,13 @@
     }
 
     window.addEventListener("load", () => {
+        errorPopupObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style", "hidden"]
+        });
+        syncErrorPopupTime();
         Array.from(document.querySelectorAll("matte-ace")).forEach((s, i) => {
             if (!s.hasAttribute("study"))
                 console.error("tarefa sem tag study (" + i + ")")
@@ -222,24 +287,15 @@
     const finish = document.querySelector("#finish");
 
     const answers = Array.from(document.querySelectorAll('input[name="res"]'));
-    const studentIdInput = document.getElementById("studentid");
-
-    conditionInput.addEventListener("change", () => {
-        condition = conditionInput.checked;
-        applyConditions();
-    });
 
     function updateNext() {
         const answerSelected = answers.some(answer => answer.checked);
-        const studentIdValid = current !== 0 || studentIdInput.checkValidity();
-        next.disabled = current === total || !answerSelected || !studentIdValid;
+        next.disabled = current === total || !answerSelected || (current === 0 && !studentIdValid);
         if (answers.some(answer => answer.checked) && current === total)
             document.getElementById("finish").hidden = false
-
     }
 
     answers.forEach(answer => answer.addEventListener("change", updateNext));
-    studentIdInput.addEventListener("input", updateNext);
 
     next.addEventListener("click", () => {
         recordTask();
@@ -247,12 +303,13 @@
     });
 
     finish.addEventListener("click", () => {
-        if (!studentIdInput.reportValidity())
+        if (!studentIdValid) {
+            alert("O parâmetro 'sid' deve conter um número de estudante válido.");
             return;
+        }
 
         recordTask();
         const endTime = new Date().getTime();
-        const studentId = Number(studentIdInput.value);
         const result = {
             studentId,
             condition,
@@ -279,6 +336,9 @@
             answer.checked = false;
         });
         current = s
+        errorPopupTimeMs = 0;
+        errorPopupStartedAt = null;
+        syncErrorPopupTime();
         updateNext();
         if (current !== 0)
             document.getElementById("title").innerText = "Tarefa " + current + "/" + total;
@@ -286,6 +346,9 @@
     showStep(current);
 
     function recordTask() {
+        syncErrorPopupTime();
+        const errorPopupTime = errorPopupTimeMs +
+            (errorPopupStartedAt === null ? 0 : performance.now() - errorPopupStartedAt);
         const taskTime = new Date().getTime();
         const code = editors[current].getCodeToCompile();
         const compilation = window.compile(code);
@@ -293,6 +356,7 @@
             step: current,
             code,
             compileErrors: compilation.errors.length !== 0 ? compilation.errors : undefined,
+            errorPopupTimeMs: Math.round(errorPopupTime),
             ok: answers.find(answer => answer.checked).value === "ok",
             time: taskTime
         })
