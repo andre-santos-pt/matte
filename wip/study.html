@@ -42,8 +42,8 @@
         </matte-ace>
 
         <ul>
-            <li>Ao colocar o cursor na região sublinhada é possível ver a
-                mensagem de erro; experimenta no código acima.
+            <li>Ao passar o rato na região do erro é possível ver a
+                mensagem; experimenta no código acima.
             </li>
             <li>O erro deve-se ao símbolo '$' não ser válido; corrige o erro, e
                 verás que o sublinhado desaparece.
@@ -312,7 +312,7 @@
         const endTime = new Date().getTime();
         const result = {
             studentId,
-            condition,
+            group: page,
             startTime,
             endTime,
             tasks: tasksRecord
